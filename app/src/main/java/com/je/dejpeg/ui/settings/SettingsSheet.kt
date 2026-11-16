@@ -119,8 +119,8 @@ fun SettingsSheetContent(
     var hapticsEnabled by remember { mutableStateOf(appPreferences.loadHapticFeedbackEnabled()) }
     var swapSwipeActions by remember { mutableStateOf(appPreferences.loadSwapSwipeActions()) }
     val modelInfoDialog = remember { mutableStateOf<Pair<String, String>?>(null) }
-    val activeSelection by settingsViewModel.activeSelection.collectAsState()
-    val processingMode = activeSelection.type
+    val activeModel by settingsViewModel.activeModel.collectAsState()
+    val processingMode = activeModel.type
     val uriHandler = LocalUriHandler.current
     val importError = remember { mutableStateOf<String?>(null) }
     val importedModels by settingsViewModel.importedModels.collectAsState()
@@ -250,7 +250,7 @@ fun SettingsSheetContent(
             allModels.forEachIndexed { index, (modelName, modelType) ->
                 key(modelName, modelType) {
                     val isActive =
-                        modelName == activeSelection.modelName && processingMode == modelType
+                        modelName == activeModel.modelName && processingMode == modelType
                     val last = index == allModels.lastIndex
                     val cantSwitchModel = stringResource(R.string.cant_switch_model)
                     val cantDeleteModel = stringResource(R.string.cant_delete_model)

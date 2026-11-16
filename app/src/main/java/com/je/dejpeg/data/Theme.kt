@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -251,7 +252,7 @@ val ExpressiveTypography = Typography(
 fun AppTheme(
     content: @Composable () -> Unit
 ) {
-    val theme = App.state.appTheme.value
+    val theme = if (LocalInspectionMode.current) AppTheme.Dynamic else App.state.appTheme.value
     val darkTheme = when (theme) {
         AppTheme.Dynamic -> isSystemInDarkTheme()
         AppTheme.OLED, AppTheme.Dark -> true

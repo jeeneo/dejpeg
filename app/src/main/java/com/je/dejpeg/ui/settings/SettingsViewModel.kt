@@ -16,31 +16,21 @@ import com.je.dejpeg.utils.ModelMigrationHelper
 import com.je.dejpeg.utils.ModelType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class ActiveSelection(
+data class ActiveModel(
     val type: ModelType? = null, val modelName: String? = null
 )
 
-sealed interface StrengthControl {
-    data object None : StrengthControl
-    data class FBCNNStrength(val value: Float) : StrengthControl
-    data class OidnScale(val value: Float) : StrengthControl
-}
-
 class SettingsViewModel : ViewModel() {
-    val activeSelection = MutableStateFlow(ActiveSelection())
+    val activeModel = MutableStateFlow(ActiveModel())
     val shouldShowNoModelDialog = MutableStateFlow(false)
     val chunkSize = MutableStateFlow(AppPreferences.DEFAULT_CHUNK_SIZE)
     val overlapSize = MutableStateFlow(AppPreferences.DEFAULT_OVERLAP_SIZE)
     val onnxDeviceThreads = MutableStateFlow(AppPreferences.DEFAULT_ONNX_DEVICE_THREADS)
-    val globalStrength = MutableStateFlow(AppPreferences.DEFAULT_GLOBAL_STRENGTH)
+    val fbcnnStrength = MutableStateFlow(AppPreferences.DEFAULT_FBCNN_STRENGTH)
     val importedModels = MutableStateFlow<Map<ModelType, List<String>>>(emptyMap())
     val oidnHdr = MutableStateFlow(false)
     val oidnSrgb = MutableStateFlow(false)
@@ -48,19 +38,6 @@ class SettingsViewModel : ViewModel() {
     val oidnMaxMemoryMB = MutableStateFlow(AppPreferences.DEFAULT_OIDN_MAX_MEMORY_MB)
     val oidnNumThreads = MutableStateFlow(AppPreferences.DEFAULT_OIDN_NUM_THREADS)
     val oidnInputScale = MutableStateFlow(AppPreferences.DEFAULT_OIDN_INPUT_SCALE)
-
-    val strengthControl: StateFlow<StrengthControl> = combine(
-        globalStrength, activeSelection, oidnInputScale
-    ) { strength, selection, inputScale ->
-        when {
-            selection.modelName?.contains(
-                "fbcnn", ignoreCase = true
-            ) == true -> StrengthControl.FBCNNStrength(strength)
-
-            selection.type == ModelType.OIDN -> StrengthControl.OidnScale(inputScale)
-            else -> StrengthControl.None
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, StrengthControl.None)
 
     private var appPreferences: AppPreferences? = null
     var modelManager: ModelManager? = null
@@ -72,9 +49,9 @@ class SettingsViewModel : ViewModel() {
         save(value)
     }
 
-    private fun updateSelection(selection: ActiveSelection) {
-        activeSelection.value = selection
-        appPreferences?.saveProcessingMode(selection.type)
+    private fun updateActiveModel(model: ActiveModel) {
+        activeModel.value = model
+        appPreferences?.saveProcessingMode(model.type)
     }
 
     private suspend fun installedModels(type: ModelType): List<String> =
@@ -88,7 +65,7 @@ class SettingsViewModel : ViewModel() {
     fun setActiveModel(name: String) {
         val type = ModelType.fromFilename(name) ?: return
         modelManager?.setActiveModel(name)
-        updateSelection(ActiveSelection(type, name))
+        updateActiveModel(ActiveModel(type, name))
     }
 
     fun initialize() {
@@ -102,7 +79,7 @@ class SettingsViewModel : ViewModel() {
             chunkSize.value = loadChunkSize()
             overlapSize.value = loadOverlapSize()
             onnxDeviceThreads.value = loadOnnxDeviceThreads()
-            globalStrength.value = loadGlobalStrength()
+            fbcnnStrength.value = loadFbcnnStrength()
             oidnHdr.value = loadOidnHdr()
             oidnSrgb.value = loadOidnSrgb()
             oidnQuality.value = loadOidnQuality()
@@ -126,7 +103,7 @@ class SettingsViewModel : ViewModel() {
                     ) == true
                 }
             }
-            activeSelection.value = ActiveSelection(savedType, savedName)
+            activeModel.value = ActiveModel(savedType, savedName)
             if (savedName == null && allModels.isNotEmpty()) {
                 val starterName = allModels.find { it == ModelManager.STARTER_MODEL_NAME }
                 if (starterName != null) {
@@ -148,16 +125,16 @@ class SettingsViewModel : ViewModel() {
                 }
             importedModels.value += (type to installed)
             val available = importedModels.value.values.flatten()
-            activeSelection.update { sel ->
+            activeModel.update { model ->
                 when {
-                    sel.type == type -> sel.copy(modelName = active)
-                    sel.modelName != null && sel.modelName !in available -> active?.let {
-                        ActiveSelection(
+                    model.type == type -> model.copy(modelName = active)
+                    model.modelName != null && model.modelName !in available -> active?.let {
+                        ActiveModel(
                             type, it
                         )
-                    } ?: ActiveSelection()
+                    } ?: ActiveModel()
 
-                    else -> sel
+                    else -> model
                 }
             }
         }
@@ -192,9 +169,9 @@ class SettingsViewModel : ViewModel() {
             refreshInstalledModels(type)
             if (nextModel != null) {
                 val nextType = ModelType.fromFilename(nextModel)
-                if (nextType != null) updateSelection(ActiveSelection(nextType, nextModel))
-            } else if (activeSelection.value.modelName == modelName) {
-                updateSelection(ActiveSelection())
+                if (nextType != null) updateActiveModel(ActiveModel(nextType, nextModel))
+            } else if (activeModel.value.modelName == modelName) {
+                updateActiveModel(ActiveModel())
             }
             val anyLeft = importedModels.value.values.any { it.isNotEmpty() }
             if (!anyLeft) {
@@ -215,8 +192,8 @@ class SettingsViewModel : ViewModel() {
         appPreferences?.saveOnnxDeviceThreads(it)
     }
 
-    fun setGlobalStrength(strength: Float) {
-        persistPref(globalStrength, strength) { appPreferences?.saveGlobalStrength(it) }
+    fun setFbcnnStrength(strength: Float) {
+        persistPref(fbcnnStrength, strength) { appPreferences?.saveFbcnnStrength(it) }
     }
 
     fun setOidnInputScale(scale: Float) =

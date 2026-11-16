@@ -124,7 +124,7 @@ class AppPreferences {
         const val KEY_CHUNK_SIZE = "chunk_size"
         const val KEY_OVERLAP_SIZE = "overlap_size"
         const val KEY_ONNX_DEVICE_THREADS = "onnx_device_threads"
-        const val KEY_GLOBAL_STRENGTH = "global_strength"
+        const val KEY_FBCNN_STRENGTH = "fbcnn_strength"
         const val KEY_ACTIVE_MODEL = "active_model"
         const val KEY_STARTER_MODEL_EXTRACTED = "starter_models_extracted"
         const val KEY_BRISQUE_COARSE_STEP = "brisque_coarse_step"
@@ -146,7 +146,7 @@ class AppPreferences {
         const val DEFAULT_CHUNK_SIZE = 512
         const val DEFAULT_OVERLAP_SIZE = 16
         const val DEFAULT_ONNX_DEVICE_THREADS = 0
-        const val DEFAULT_GLOBAL_STRENGTH = 50f
+        const val DEFAULT_FBCNN_STRENGTH = 50f
 
         const val DEFAULT_OIDN_QUALITY = 0
         const val DEFAULT_OIDN_MAX_MEMORY_MB = 0
@@ -197,9 +197,9 @@ class AppPreferences {
     fun saveOnnxDeviceThreads(numThreads: Int) =
         prefs().edit { putInt(KEY_ONNX_DEVICE_THREADS, numThreads) }
 
-    fun loadGlobalStrength(): Float = prefs().getFloat(KEY_GLOBAL_STRENGTH, DEFAULT_GLOBAL_STRENGTH)
-    fun saveGlobalStrength(strength: Float) =
-        prefs().edit { putFloat(KEY_GLOBAL_STRENGTH, strength) }
+    fun loadFbcnnStrength(): Float = prefs().getFloat(KEY_FBCNN_STRENGTH, DEFAULT_FBCNN_STRENGTH)
+    fun saveFbcnnStrength(strength: Float) =
+        prefs().edit { putFloat(KEY_FBCNN_STRENGTH, strength) }
 
     fun loadActiveModel(): String? = prefs().getString(KEY_ACTIVE_MODEL, null)
     fun saveActiveModel(modelName: String) = prefs().edit { putString(KEY_ACTIVE_MODEL, modelName) }

@@ -390,7 +390,7 @@ class ProcessingViewModel(
     }
 
     fun process(id: String? = null) {
-        val mode = settingsViewModel.activeSelection.value.type
+        val mode = settingsViewModel.activeModel.value.type
         if (!settingsViewModel.hasActiveModel(mode)) {
             viewModelScope.launch {
                 SnackbarController.pushEvent(
@@ -443,7 +443,7 @@ class ProcessingViewModel(
             queue.enqueue(id)
             markQueued(id)
         }
-        startProcessingImage(first, settingsViewModel.globalStrength.value)
+        startProcessingImage(first, settingsViewModel.fbcnnStrength.value)
     }
 
     private fun markQueued(id: String) {
@@ -484,8 +484,8 @@ class ProcessingViewModel(
     private fun observeSettingsForStaleOutputs() {
         viewModelScope.launch {
             combine(
-                settingsViewModel.globalStrength,
-                settingsViewModel.activeSelection,
+                settingsViewModel.fbcnnStrength,
+                settingsViewModel.activeModel,
                 settingsViewModel.oidnInputScale,
             ) { _, _, _ -> }.drop(1).collect { markOutputsStale() }
         }
@@ -571,7 +571,7 @@ class ProcessingViewModel(
 
         queue.setCurrentProcessing(imageId)
         queue.updateIsProcessingQueue()
-        startProcessingImage(imageId, settingsViewModel.globalStrength.value)
+        startProcessingImage(imageId, settingsViewModel.fbcnnStrength.value)
     }
 
     private fun startProcessingImage(imageId: String, strength: Float) {
@@ -579,9 +579,9 @@ class ProcessingViewModel(
         val uri = image.uri ?: return
         val uriString = uri.toString()
 
-        val selection = settingsViewModel.activeSelection.value
-        val mode = selection.type
-        val modelName = selection.modelName
+        val activeModel = settingsViewModel.activeModel.value
+        val mode = activeModel.type
+        val modelName = activeModel.modelName
         if (mode == null) {
             stopProcessing(
                 imageId,

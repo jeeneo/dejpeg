@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GNU Affero General Public License v3.0 or later
  */
 
+@file:Suppress("SpellCheckingInspection")
+
 package com.je.dejpeg.ui.processing
 
 import android.annotation.SuppressLint
@@ -143,21 +145,18 @@ import com.je.dejpeg.ui.components.SwipeConfig
 import com.je.dejpeg.ui.components.SwipeSide
 import com.je.dejpeg.ui.components.toListItemShapes
 import com.je.dejpeg.ui.components.toShape
+import com.je.dejpeg.ui.settings.ActiveModel
 import com.je.dejpeg.ui.settings.EdgeSheet
 import com.je.dejpeg.ui.settings.SettingsSheetContent
 import com.je.dejpeg.ui.settings.SettingsViewModel
 import com.je.dejpeg.ui.settings.SheetEdge
-import com.je.dejpeg.ui.settings.StrengthControl
 import com.je.dejpeg.ui.settings.rememberEdgeSheetState
 import com.je.dejpeg.ui.settings.reserveSheetSpace
 import com.je.dejpeg.ui.view.ImageMode
 import com.je.dejpeg.ui.view.viewerMode
+import com.je.dejpeg.utils.ModelType
 import kotlinx.coroutines.launch
 
-/**
- * Owns no business state: everything that survives configuration changes comes from the
- * ViewModel. Only UI mechanics (settings sheet, back progress) live here.
- */
 @Composable
 fun ProcessingScreen(
     processingViewModel: ProcessingViewModel,
@@ -176,7 +175,9 @@ fun ProcessingScreen(
     val saveState by processingViewModel.saveState.collectAsStateWithLifecycle()
     val uiState by processingViewModel.uiState.collectAsStateWithLifecycle()
     val swapSwipeActions by processingViewModel.swapSwipeActions.collectAsStateWithLifecycle()
-    val strengthControl by settingsViewModel.strengthControl.collectAsStateWithLifecycle()
+    val fbcnnStrength by settingsViewModel.fbcnnStrength.collectAsStateWithLifecycle()
+    val activeModel by settingsViewModel.activeModel.collectAsStateWithLifecycle()
+    val oidnInputScale by settingsViewModel.oidnInputScale.collectAsStateWithLifecycle()
 
     var settingsExpanded by rememberSaveable { mutableStateOf(initiallySettingsExpanded) }
     var settingsBackProgress by remember { mutableFloatStateOf(0f) }
@@ -256,7 +257,7 @@ fun ProcessingScreen(
             onImportOutput = processingViewModel::importOutputAsNewImage,
             onOpenImage = { currentOnOpenImage(it) },
             onOpenBrisque = { currentOnNavigateToBrisque(it) },
-            onGlobalStrengthChange = settingsViewModel::setGlobalStrength,
+            onFbcnnStrengthChange = settingsViewModel::setFbcnnStrength,
             onOidnScaleChange = settingsViewModel::setOidnInputScale,
             isCurrent = processingViewModel::isCurrent,
         )
@@ -271,7 +272,9 @@ fun ProcessingScreen(
             dialog = dialog,
             saveState = saveState,
             uiState = uiState,
-            strengthControl = strengthControl,
+            fbcnnStrength = fbcnnStrength,
+            activeModel = activeModel,
+            oidnInputScale = oidnInputScale,
             swapSwipeActions = swapSwipeActions,
             settingsExpanded = settingsExpanded,
             settingsBackProgress = settingsBackProgress,
@@ -296,7 +299,9 @@ data class ProcessingScreenState(
     val dialog: ProcessingDialog?,
     val saveState: SaveState,
     val uiState: ProcessingUiState,
-    val strengthControl: StrengthControl,
+    val fbcnnStrength: Float,
+    val activeModel: ActiveModel,
+    val oidnInputScale: Float,
     val swapSwipeActions: Boolean,
     val settingsExpanded: Boolean,
     val settingsBackProgress: Float,
@@ -330,7 +335,7 @@ class ProcessingActions(
     val onImportOutput: (String) -> Unit,
     val onOpenImage: (ImageMode) -> Unit,
     val onOpenBrisque: (String) -> Unit,
-    val onGlobalStrengthChange: (Float) -> Unit,
+    val onFbcnnStrengthChange: (Float) -> Unit,
     val onOidnScaleChange: (Float) -> Unit,
     val isCurrent: (String) -> Boolean,
 )
@@ -355,7 +360,9 @@ fun ProcessingScreenContent(
         )
     }
 
-    val strengthVisible = state.images.isNotEmpty() && state.strengthControl != StrengthControl.None
+    val isOidn = state.activeModel.type == ModelType.OIDN
+    val isFBCNN = state.activeModel.modelName?.contains("fbcnn", ignoreCase = true) == true
+    val strengthVisible = state.images.isNotEmpty() && (isFBCNN || isOidn)
 
     Box(
         Modifier
@@ -380,13 +387,18 @@ fun ProcessingScreenContent(
             )
             AnimatedVisibility(
                 visible = strengthVisible,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background),
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
             ) {
                 StrengthCard(
-                    control = state.strengthControl,
+                    isOidn = isOidn,
+                    fbcnnStrength = state.fbcnnStrength,
+                    oidnInputScale = state.oidnInputScale,
                     cornerRole = CornerRole.forPosition(1, state.images.size + 1),
-                    onGlobalStrengthChange = actions.onGlobalStrengthChange,
+                    onFbcnnStrengthChange = actions.onFbcnnStrengthChange,
                     onOidnScaleChange = actions.onOidnScaleChange,
                 )
             }
@@ -451,9 +463,11 @@ fun ProcessingScreenContent(
 
 @Composable
 private fun StrengthCard(
-    control: StrengthControl,
+    isOidn: Boolean,
+    fbcnnStrength: Float,
+    oidnInputScale: Float,
     cornerRole: CornerRole,
-    onGlobalStrengthChange: (Float) -> Unit,
+    onFbcnnStrengthChange: (Float) -> Unit,
     onOidnScaleChange: (Float) -> Unit,
 ) {
     Card(
@@ -468,32 +482,28 @@ private fun StrengthCard(
         shape = cornerRole.toShape(),
     ) {
         Column(Modifier.padding(ScreenHorizontalPadding)) {
-            when (control) {
-                is StrengthControl.OidnScale -> {
-                    val locale = LocalConfiguration.current.locales[0]
-                    val displayValue = if (control.value == 0f) {
-                        stringResource(R.string.text_auto)
-                    } else {
-                        String.format(locale, "%.1f", control.value)
-                    }
-                    StrengthSlider(
-                        label = stringResource(R.string.input_scale, displayValue),
-                        value = control.value,
-                        steps = 19,
-                        range = 0f..10f,
-                        onChange = onOidnScaleChange,
-                    )
+            if (isOidn) {
+                val locale = LocalConfiguration.current.locales[0]
+                val displayValue = if (oidnInputScale == 0f) {
+                    stringResource(R.string.text_auto)
+                } else {
+                    String.format(locale, "%.1f", oidnInputScale)
                 }
-
-                is StrengthControl.FBCNNStrength -> StrengthSlider(
-                    label = stringResource(R.string.strength, control.value.toInt()),
-                    value = control.value,
+                StrengthSlider(
+                    label = stringResource(R.string.input_scale, displayValue),
+                    value = oidnInputScale,
+                    steps = 19,
+                    range = 0f..10f,
+                    onChange = onOidnScaleChange,
+                )
+            } else {
+                StrengthSlider(
+                    label = stringResource(R.string.strength, fbcnnStrength.toInt()),
+                    value = fbcnnStrength,
                     steps = 19,
                     range = 0f..100f,
-                    onChange = onGlobalStrengthChange,
+                    onChange = onFbcnnStrengthChange,
                 )
-
-                StrengthControl.None -> Unit
             }
         }
     }
@@ -1350,6 +1360,7 @@ private fun ImageCardSplitButton(
     showBackground = true,
     widthDp = 412,
     heightDp = 915,
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL
 )
 @Preview(
     name = "Processing settings expanded (landscape)",
@@ -1412,7 +1423,7 @@ private fun ProcessingScreenSettingsExpandedPreview() {
             onImportOutput = {},
             onOpenImage = {},
             onOpenBrisque = {},
-            onGlobalStrengthChange = {},
+            onFbcnnStrengthChange = {},
             onOidnScaleChange = {},
             isCurrent = { false },
         )
@@ -1428,9 +1439,11 @@ private fun ProcessingScreenSettingsExpandedPreview() {
                 dialog = null,
                 saveState = SaveState.Idle,
                 uiState = ProcessingUiState.Idle,
-                strengthControl = StrengthControl.FBCNNStrength(50f),
+                fbcnnStrength = 50f,
+                activeModel = ActiveModel(ModelType.ONNX, "fbcnn"),
+                oidnInputScale = 0f,
                 swapSwipeActions = false,
-                settingsExpanded = true,
+                settingsExpanded = false,
                 settingsBackProgress = 0f,
                 isLandscape = LocalWindowInfo.current.containerSize.width > LocalWindowInfo.current.containerSize.height,
             ),
