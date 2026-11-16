@@ -724,8 +724,8 @@ fun SettingsSheetContent(
                 Spacer(modifier = Modifier.height(8.dp))
                 if (importError.value != null) {
                     Text(
-                        importError.value!!,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "${importError.value}",
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {

@@ -18,9 +18,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.preferencesDataStore
 import com.je.dejpeg.App
 import com.je.dejpeg.ui.processing.ImageItem
 import com.je.dejpeg.utils.ImageLoadingHelper
@@ -101,8 +98,6 @@ object HapticPatterns {
         }
     }
 }
-
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "app_prefs")
 
 data class BrisqueSettings(
     val coarseStep: Int = AppPreferences.DEFAULT_BRISQUE_COARSE_STEP,

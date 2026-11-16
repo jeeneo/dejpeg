@@ -14,8 +14,6 @@ materialIconsExtended = "1.7.8"
 # size is too large to package for IOD
 #noinspection NewerVersionAvailable
 onnxruntimeAndroid = "1.23.2"
-
-datastore = "1.2.1"
 animationCore = "1.12.1"
 junit = "4.13.2"
 lint = "32.4.1"
@@ -35,7 +33,6 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntimeAndroid" }
-androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-compose-animation-core = { group = "androidx.compose.animation", name = "animation-core", version.ref = "animationCore" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "lint" }

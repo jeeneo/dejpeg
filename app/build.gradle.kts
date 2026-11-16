@@ -140,7 +140,6 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.onnxruntime.android)
     implementation(libs.androidx.core.splashscreen)
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.compose.animation.core)
     implementation(libs.backdrop)
     if (!onnxOnly) {

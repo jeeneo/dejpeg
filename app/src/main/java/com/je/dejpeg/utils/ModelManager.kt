@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GNU Affero General Public License v3.0 or later
  */
 
+@file:Suppress("SpellCheckingInspection")
+
 package com.je.dejpeg.utils
 
 import ai.onnxruntime.OrtEnvironment
@@ -48,11 +50,15 @@ open class ModelManager(
     private var ortEnv: OrtEnvironment? = null
     protected val cachedActiveModels = mutableMapOf<ModelType, String?>()
     private val appPreferences = AppPreferences()
-
-    protected fun getModelsDir(type: ModelType = ModelType.ONNX): File = when (type) {
-        ModelType.ONNX -> ModelMigrationHelper.getOnnxModelsDir(context)
-        ModelType.OIDN -> ModelMigrationHelper.getTzaModelsDir(context)
-        ModelType.LITERT -> ModelMigrationHelper.getLiteRtModelsDir(context)
+    private fun getOnnxModelsDir(context: Context): File = File(context.filesDir, "models/onnx")
+    private fun getTzaModelsDir(context: Context): File = File(context.filesDir, "models/tza")
+    private fun getLiteRtModelsDir(context: Context): File = File(context.filesDir, "models/litert")
+    protected fun getModelsDir(type: ModelType = ModelType.ONNX): File {
+        return when (type) {
+            ModelType.ONNX -> getOnnxModelsDir(context)
+            ModelType.OIDN -> getTzaModelsDir(context)
+            ModelType.LITERT -> getLiteRtModelsDir(context)
+        }
     }
 
     companion object {
@@ -377,7 +383,7 @@ open class ModelManager(
     private fun invalidFileTypeMessage(): String {
         val supportedTypes =
             ModelType.entries.filter { it.enabled }.flatMap { it.extensions }.joinToString(", ")
-        return context.getString(R.string.invalid_file_type, supportedTypes)
+        return context.getString(R.string.invalid_file_type, "\n$supportedTypes")
     }
 
     private fun resolveFilename(uri: Uri): String {
@@ -455,9 +461,9 @@ open class ModelManager(
             index++
             importModel(
                 modelUri = uri, onProgress = { p ->
-                val adjusted = ((index - 1) * 100 + p) / total
-                onProgress(adjusted)
-            }, onSuccess = { name, type -> onSuccess(name, type) }, onError = onError
+                    val adjusted = ((index - 1) * 100 + p) / total
+                    onProgress(adjusted)
+                }, onSuccess = { name, type -> onSuccess(name, type) }, onError = onError
             )
         }
     }

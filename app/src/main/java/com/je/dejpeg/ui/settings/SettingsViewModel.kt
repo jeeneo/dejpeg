@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GNU Affero General Public License v3.0 or later
  */
 
+@file:Suppress("SpellCheckingInspection")
+
 package com.je.dejpeg.ui.settings
 
 import android.net.Uri
@@ -10,9 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.je.dejpeg.App
 import com.je.dejpeg.data.AppPreferences
-
 import com.je.dejpeg.utils.ModelManager
-import com.je.dejpeg.utils.ModelMigrationHelper
 import com.je.dejpeg.utils.ModelType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +88,6 @@ class SettingsViewModel : ViewModel() {
         }
 
         viewModelScope.launch {
-            ModelMigrationHelper.migrateModelsIfNeeded()
             withContext(Dispatchers.IO) {
                 modelManager?.initializeStarterModel() ?: emptyList()
             }
