@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> Model download links are temporarily broken as a migration is in progress, you can [browse directly](https://huggingface.co/colpona/dejpeg-models/tree/main/onnx) in the meantime
+
 > [!CAUTION]
 > Running for an extended amount of time can make your device run hot, please monitor device temperature
 
