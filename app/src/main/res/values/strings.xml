@@ -55,6 +55,7 @@
     <string name="overlap_size">Overlap size</string>
     <string name="parallel_chunks">Parallel chunks</string>
     <string name="use_gpu">Use GPU</string>
+    <string name="use_gpu_unavailable">Not supported by this model</string>
     <string name="vibration_on_touch">Vibration on touch</string>
     <string name="processing">Processing</string>
     <string name="creating_gpu_cache">Creating GPU cache</string>

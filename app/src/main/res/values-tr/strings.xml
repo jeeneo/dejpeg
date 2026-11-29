@@ -170,6 +170,7 @@
     <string name="error_output_missing">İşlenmiş görsel dosyası artık mevcut değil.</string>
     <string name="parallel_chunks">Paralel parçalar</string>
     <string name="use_gpu">GPU kullan</string>
+    <string name="use_gpu_unavailable">Bu model tarafından desteklenmiyor</string>
     <string name="creating_gpu_cache">GPU önbelleği oluşturuluyor</string>
     <string name="status_complete_viewed">Tamamlandı - kaydetmeye hazır</string>
     <string name="error_unprocessed_cache_failed">İşleme için kaynak görsel okunamadı</string>

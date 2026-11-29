@@ -57,6 +57,10 @@ class LiteRtProcessor(private val context: Context) {
     ): List<Session> {
         val modelPath = params.modelPath
         val modelName = File(modelPath).name
+        val useGpu = params.useGpu && !ModelManager.forcesCpu(modelName)
+        if (params.useGpu && !useGpu) {
+            Log.i(TAG, "$modelName is not GPU compatible, running on CPU")
+        }
         val io = TfliteMetadataReader.read(modelPath)
         val maskOffset = MASK_MODELS.entries
             .firstOrNull { modelName.contains(it.key, ignoreCase = true) }?.value
@@ -77,8 +81,8 @@ class LiteRtProcessor(private val context: Context) {
         }
         // Masks and colorizers always see the whole photo in one pass: tiling them flakes.
         val wholeImage = maskOffset != null || layout?.channels == 2
-        val workers = resolveWorkers(params, source, io, overlap, wholeImage)
-        val models = loadModels(modelPath, modelName, params.useGpu, workers)
+        val workers = resolveWorkers(params, useGpu, source, io, overlap, wholeImage)
+        val models = loadModels(modelPath, modelName, useGpu, workers)
         val fixedOutput = layout?.let {
             ResolvedOutput(it, resolveOutputKind(it, maskOffset, forcesGrayscale))
         }
@@ -105,12 +109,13 @@ class LiteRtProcessor(private val context: Context) {
 
     private fun resolveWorkers(
         params: ProcessingParams.LiteRT,
+        useGpu: Boolean,
         source: PixelSource,
         io: TfliteSignatureIo,
         overlap: Int,
         wholeImage: Boolean,
     ): Int {
-        if (params.useGpu) return 1
+        if (useGpu) return 1
         val tiles = estimateTileCount(source, io, overlap, wholeImage)
         val limit = minOf(Runtime.getRuntime().availableProcessors().coerceAtLeast(1), tiles)
         return params.parallelChunks.coerceIn(1, limit.coerceAtLeast(1))

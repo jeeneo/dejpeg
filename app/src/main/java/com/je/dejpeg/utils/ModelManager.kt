@@ -116,6 +116,15 @@ class ModelManager private constructor(
             return FORCE_GRAYSCALE_BY_NAME.any { normalized.contains(it.lowercase()) }
         }
 
+        private val FORCE_CPU_BY_NAME = setOf(
+            "ddcolor"
+        )
+
+        fun forcesCpu(modelName: String?): Boolean {
+            val normalized = modelName?.lowercase() ?: return false
+            return FORCE_CPU_BY_NAME.any { normalized.contains(it) }
+        }
+
         fun gpuCacheToken(modelName: String): String =
             modelName.replace("[^a-zA-Z0-9_-]".toRegex(), "_").trimEnd('_')
 

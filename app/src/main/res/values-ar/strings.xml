@@ -188,6 +188,7 @@
     <string name="error_output_missing">ملف الصورة المعالجة لم يعد متوفرًا.</string>
     <string name="parallel_chunks">القطع المتوازية</string>
     <string name="use_gpu">استخدام GPU</string>
+    <string name="use_gpu_unavailable">غير مدعوم من هذا الطراز</string>
     <string name="creating_gpu_cache">إنشاء ذاكرة GPU المؤقتة</string>
     <string name="status_complete_viewed">مكتمل - جاهز للحفظ</string>
     <string name="error_unprocessed_cache_failed">تعذر قراءة الصورة المصدر للمعالجة</string>

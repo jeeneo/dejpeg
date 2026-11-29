@@ -170,6 +170,7 @@
     <string name="error_output_missing">Het verwerkte afbeeldingsbestand is niet meer beschikbaar.</string>
     <string name="parallel_chunks">Parallelle chunks</string>
     <string name="use_gpu">GPU gebruiken</string>
+    <string name="use_gpu_unavailable">Niet ondersteund door dit model</string>
     <string name="creating_gpu_cache">GPU-cache maken</string>
     <string name="status_complete_viewed">Voltooid - klaar om op te slaan</string>
     <string name="error_unprocessed_cache_failed">Kon de bronafbeelding niet lezen voor verwerking</string>

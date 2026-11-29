@@ -166,6 +166,7 @@
     <string name="error_output_missing">处理后的图像文件已不再可用。</string>
     <string name="parallel_chunks">并行分块</string>
     <string name="use_gpu">使用 GPU</string>
+    <string name="use_gpu_unavailable">此模型不支持</string>
     <string name="creating_gpu_cache">正在创建 GPU 缓存</string>
     <string name="status_complete_viewed">已完成 - 可以保存</string>
     <string name="error_unprocessed_cache_failed">无法读取用于处理的源图像</string>

@@ -166,6 +166,7 @@
     <string name="error_output_missing">処理済みの画像ファイルは利用できなくなりました。</string>
     <string name="parallel_chunks">並列チャンク</string>
     <string name="use_gpu">GPUを使用</string>
+    <string name="use_gpu_unavailable">このモデルではサポートされていません</string>
     <string name="creating_gpu_cache">GPUキャッシュを作成中</string>
     <string name="status_complete_viewed">完了 - 保存できます</string>
     <string name="error_unprocessed_cache_failed">処理用の元画像を読み込めませんでした</string>

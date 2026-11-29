@@ -24,6 +24,7 @@ import com.je.dejpeg.ui.components.Heading
 import com.je.dejpeg.ui.components.LabeledSwitch
 import com.je.dejpeg.ui.components.PowerSlider
 import com.je.dejpeg.ui.components.segmentedListShapes
+import com.je.dejpeg.utils.ModelManager
 
 @Composable
 fun LiteRTSettings(
@@ -31,25 +32,38 @@ fun LiteRTSettings(
     colors: ListItemColors,
 ) {
     val useGpu by settingsViewModel.useGpu.collectAsState()
+    val activeModel by settingsViewModel.activeModel.collectAsState()
+    val gpuSupported = !ModelManager.forcesCpu(activeModel.modelName)
+    val gpuActive = useGpu && gpuSupported
     val parallelChunks by settingsViewModel.parallelChunks.collectAsState()
     val maxChunks = remember { Runtime.getRuntime().availableProcessors().coerceAtLeast(1) }
-    val itemCount = if (useGpu) 1 else 2
+    val itemCount = if (gpuActive) 1 else 2
     SegmentedListItem(
         colors = colors,
         shapes = segmentedListShapes(1, itemCount),
-        onClick = { HapticPatterns.tap(); settingsViewModel.setUseGpu(!useGpu) }) {
+        onClick = {
+            if (gpuSupported) {
+                HapticPatterns.tap(); settingsViewModel.setUseGpu(!useGpu)
+            }
+        }) {
         LabeledSwitch(
-            title = stringResource(R.string.use_gpu), checked = useGpu, onCheckedChange = {
+            title = stringResource(R.string.use_gpu),
+            desc = if (gpuSupported) "" else stringResource(R.string.use_gpu_unavailable),
+            checked = gpuActive,
+            enabled = gpuSupported,
+            onCheckedChange = {
                 run {
-                    HapticPatterns.tap(); settingsViewModel.setUseGpu(
-                    it
-                )
+                    if (gpuSupported) {
+                        HapticPatterns.tap(); settingsViewModel.setUseGpu(
+                        it
+                    )
+                    }
                 }
             })
     }
     Spacer(modifier = Modifier.height(GroupedListSpacing))
     AnimatedVisibility(
-        visible = !useGpu,
+        visible = !gpuActive,
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
     ) {

@@ -404,12 +404,13 @@ class ProcessingViewModel(
                 fail(image, status(R.string.no_model_installed_title))
                 return@launch
             }
-            if (mode == ModelType.LITERT && settingsViewModel.useGpu.value) {
-                val modelName = settingsViewModel.activeModel.value.modelName
-                if (modelName != null && !ModelManager.gpuCacheExists(appContext, modelName)) {
-                    setStatus(image.id, ImageStatus.Running(creatingGPU = true))
-                    showDialog(ProcessingDialog.GpuCacheCreating)
-                }
+            val gpuModel = settingsViewModel.activeModel.value.modelName?.takeIf {
+                mode == ModelType.LITERT && settingsViewModel.useGpu.value &&
+                        !ModelManager.forcesCpu(it)
+            }
+            if (gpuModel != null && !ModelManager.gpuCacheExists(appContext, gpuModel)) {
+                setStatus(image.id, ImageStatus.Running(creatingGPU = true))
+                showDialog(ProcessingDialog.GpuCacheCreating)
             }
             val messenger = service
             if (messenger != null) {

@@ -178,6 +178,7 @@
     <string name="error_output_missing">Обработанный файл изображения больше недоступен.</string>
     <string name="parallel_chunks">Параллельные фрагменты</string>
     <string name="use_gpu">Использовать GPU</string>
+    <string name="use_gpu_unavailable">Не поддерживается этой моделью</string>
     <string name="creating_gpu_cache">Создание кэша GPU</string>
     <string name="status_complete_viewed">Завершено - готово к сохранению</string>
     <string name="error_unprocessed_cache_failed">Не удалось прочитать исходное изображение для обработки</string>
