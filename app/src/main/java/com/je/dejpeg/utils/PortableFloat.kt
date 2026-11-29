@@ -20,7 +20,7 @@ class PortableFloatMap {
     var pixels: FloatArray = FloatArray(0)
 
     companion object {
-        fun fromBitmap(src: Bitmap): Pair<PortableFloatMap, FloatArray?> {
+        fun fromBitmap(src: Bitmap): Pair<PortableFloatMap, FloatArray> {
             val w = src.width
             val h = src.height
             val bmp = if (src.config != Bitmap.Config.ARGB_8888) src.copy(
@@ -32,6 +32,7 @@ class PortableFloatMap {
             if (bmp !== src) bmp.recycle()
 
             val pfmPixels = FloatArray(w * h * 3)
+            val alpha = FloatArray(w * h)
 
             for (row in 0 until h) {
                 val pfmRow = h - 1 - row
@@ -41,7 +42,7 @@ class PortableFloatMap {
                     pfmPixels[i] = Color.red(px) / 255f
                     pfmPixels[i + 1] = Color.green(px) / 255f
                     pfmPixels[i + 2] = Color.blue(px) / 255f
-                    null?.set(row * w + col, Color.alpha(px) / 255f)
+                    alpha[row * w + col] = Color.alpha(px) / 255f
                 }
             }
 
@@ -50,14 +51,14 @@ class PortableFloatMap {
                 this.height = h
                 pixels = pfmPixels
             }
-            return pfm to null
+            return pfm to alpha
         }
 
         fun toBitmap(
             pfmPixels: FloatArray,
             width: Int,
             height: Int,
-            alphaBuf: FloatArray?,
+            alphaBuf: FloatArray,
             config: Bitmap.Config = Bitmap.Config.ARGB_8888
         ): Bitmap {
             val outPixels = IntArray(width * height)
@@ -68,8 +69,7 @@ class PortableFloatMap {
                     val r = clamp255(pfmPixels[i] * 255f)
                     val g = clamp255(pfmPixels[i + 1] * 255f)
                     val b = clamp255(pfmPixels[i + 2] * 255f)
-                    val a =
-                        if (alphaBuf != null) clamp255(alphaBuf[bitmapRow * width + col] * 255f) else 255
+                    val a = clamp255(alphaBuf[bitmapRow * width + col] * 255f)
                     outPixels[bitmapRow * width + col] = Color.argb(a, r, g, b)
                 }
             }

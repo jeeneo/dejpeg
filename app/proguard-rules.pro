@@ -1,7 +1,7 @@
 -keepattributes SourceFile,LineNumberTable
-
 -keepattributes Signature
-
 -keep class ai.onnxruntime.** { *; }
--keep class com.je.dejpeg.utils.LiteRtModelManager { *; }
--keep class com.je.dejpeg.processing.litert.ImageProcessor { *; }
+-keep class com.je.dejpeg.processing.onnx.OnnxProcessorAdapter { *; }
+-keep class com.je.dejpeg.onnx.** { *; }
+-dontwarn com.google.android.play.**
+-dontwarn com.google.android.gms.**

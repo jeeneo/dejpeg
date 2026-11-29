@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +94,6 @@ private class ComparisonTransform(val maxZoom: Float) {
     var scale by mutableFloatStateOf(1f)
     var offset by mutableStateOf(Offset.Zero)
     private val minRubberScale = Float.MIN_VALUE
-    private val maxOverscrollPx = Float.MAX_VALUE
     fun applyGesture(centroid: Offset, pan: Offset, zoom: Float, container: Size, content: Size) {
         val dampedZoom = if (zoom < 1f && scale <= 1f) zoom.toDouble().pow(0.4).toFloat() else zoom
         val newScale = (scale * dampedZoom).coerceIn(minRubberScale, maxZoom)
@@ -102,22 +102,24 @@ private class ComparisonTransform(val maxZoom: Float) {
         val base = (offset + center - centroid) * effectiveZoom + centroid - center
         scale = newScale
         val max = maxOffset(newScale, container, content)
+        val overscroll = max(container.width, container.height)
         offset = Offset(
-            resistedAxis(base.x, pan.x, max.x), resistedAxis(base.y, pan.y, max.y)
+            resistedAxis(base.x, pan.x, max.x, overscroll),
+            resistedAxis(base.y, pan.y, max.y, overscroll)
         )
     }
 
-    private fun resistedAxis(base: Float, pan: Float, max: Float): Float {
+    private fun resistedAxis(base: Float, pan: Float, max: Float, overscroll: Float): Float {
         val clamped = base.coerceIn(-max, max)
         val over = base - clamped
         val movingOutward = over != 0f && (over > 0f) == (pan > 0f)
         val movingOut = over == 0f && ((base >= max && pan > 0f) || (base <= -max && pan < 0f))
         val factor = when {
-            movingOutward -> (1f - abs(over) / maxOverscrollPx).coerceIn(0f, 1f) * 0.5f
+            movingOutward -> (1f - abs(over) / overscroll).coerceIn(0f, 1f) * 0.5f
             movingOut -> 0.5f
             else -> 1f
         }
-        return (base + pan * factor).coerceIn(-max - maxOverscrollPx, max + maxOverscrollPx)
+        return (base + pan * factor).coerceIn(-max - overscroll, max + overscroll)
     }
 
     suspend fun settle(container: Size, content: Size) {
@@ -176,7 +178,7 @@ fun BeforeAfterSlider(
     val sliderColors = remember(beforeBitmap, afterBitmap) {
         calculateSliderColors(beforeBitmap)
     }
-    val maxZoomFactor = Float.MAX_VALUE
+    val maxZoomFactor = 400f
     val transform = remember(maxZoomFactor) { ComparisonTransform(maxZoomFactor) }
     var sliderPosition by remember { mutableFloatStateOf(0.5f) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -240,8 +242,8 @@ fun BeforeAfterSlider(
                 Modifier
                     .fillMaxSize()
                     .then(zoomModifier)
+                    .onSizeChanged { containerSize = it }
             ) {
-                containerSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 if (afterImage == null) {
                     drawHalf(
                         beforeImage,

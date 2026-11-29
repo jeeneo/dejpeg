@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.parcelize)
 }
 
 val localProperties = Properties().apply {
@@ -17,14 +18,15 @@ val hasReleaseSigning = listOf(
     releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
 ).all { !it.isNullOrBlank() } && releaseStoreFile?.let { file(it).exists() } == true
 
-val onnxOnly = gradle.startParameter.taskNames.any { "onnx" in it.lowercase() }
+val onnxBuild = gradle.startParameter.taskNames.any { "onnx" in it.lowercase() }
+val oidnBuild = gradle.startParameter.taskNames.any { "oidn" in it.lowercase() }
+
 val abi = "arm64-v8a"
 val signingState = if (hasReleaseSigning) "" else "-unsigned"
 val fileName = "${rootProject.name.lowercase()}-$abi$signingState"
 
 android {
     namespace = "com.je.dejpeg"
-    ndkVersion = "29.0.14206865"
     compileSdk {
         version = release(37)
     }
@@ -37,15 +39,8 @@ android {
         ndk {
             abiFilters += abi
         }
-        buildConfigField("boolean", "OIDN_ENABLED", "${!onnxOnly}")
-        buildConfigField("boolean", "LITERT_ENABLED", "${!onnxOnly}")
-    }
-    if (!onnxOnly) {
-        externalNativeBuild {
-            cmake {
-                path = file("src/main/cpp/CMakeLists.txt")
-            }
-        }
+        buildConfigField("boolean", "OIDN_ENABLED", "false")
+        buildConfigField("boolean", "ONNX_ENABLED", "false")
     }
     signingConfigs {
         if (hasReleaseSigning) {
@@ -74,22 +69,40 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             )
         }
-        create("onnxOnlyDebug") {
-            initWith(getByName("debug"))
-            buildConfigField("boolean", "OIDN_ENABLED", "false")
-            buildConfigField("boolean", "LITERT_ENABLED", "false")
+        if (oidnBuild) {
+            create("oidnDebug") {
+                initWith(getByName("debug"))
+                matchingFallbacks += "debug"
+                buildConfigField("boolean", "OIDN_ENABLED", "true")
+            }
+            create("oidnRelease") {
+                initWith(getByName("release"))
+                matchingFallbacks += "release"
+                buildConfigField("boolean", "OIDN_ENABLED", "true")
+            }
         }
-        create("onnxOnlyRelease") {
-            initWith(getByName("release"))
-            buildConfigField("boolean", "OIDN_ENABLED", "false")
-            buildConfigField("boolean", "LITERT_ENABLED", "false")
+        if (onnxBuild) {
+            create("onnxDebug") {
+                initWith(getByName("debug"))
+                matchingFallbacks += "debug"
+                buildConfigField("boolean", "ONNX_ENABLED", "true")
+            }
+            create("onnxRelease") {
+                initWith(getByName("release"))
+                matchingFallbacks += "release"
+                buildConfigField("boolean", "ONNX_ENABLED", "true")
+            }
         }
     }
     sourceSets {
-        if (!onnxOnly) {
-            getByName("main") {
-                java.srcDir("src/litert/java")
-                kotlin.srcDir("src/litert/java")
+        if (onnxBuild) {
+            getByName("onnxDebug") {
+                java.srcDir("src/onnx/java")
+                kotlin.srcDir("src/onnx/java")
+            }
+            getByName("onnxRelease") {
+                java.srcDir("src/onnx/java")
+                kotlin.srcDir("src/onnx/java")
             }
         }
     }
@@ -138,14 +151,24 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.onnxruntime.android)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.compose.animation.core)
     implementation(libs.backdrop)
-    if (!onnxOnly) {
-        implementation("com.google.ai.edge.litert:litert:1.4.2")
-        implementation("com.google.ai.edge.litert:litert-gpu:1.4.2")
+    implementation(libs.litert.core) {
+        exclude(group = "com.google.android.play", module = "ai-delivery")
+    }
+    implementation(libs.litert.gpu) {
+        exclude(group = "com.google.android.play", module = "ai-delivery")
     }
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+    if (onnxBuild) {
+        add("onnxDebugImplementation", project(":onnx"))
+        add("onnxReleaseImplementation", project(":onnx"))
+    }
+    if (oidnBuild) {
+        add("oidnDebugImplementation", project(":oidn-jni"))
+        add("oidnReleaseImplementation", project(":oidn-jni"))
+    }
 }

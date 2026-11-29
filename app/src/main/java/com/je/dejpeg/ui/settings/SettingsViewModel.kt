@@ -27,15 +27,16 @@ data class ActiveModel(
 class SettingsViewModel : ViewModel() {
     val activeModel = MutableStateFlow(ActiveModel())
     val shouldShowNoModelDialog = MutableStateFlow(false)
-    val chunkSize = MutableStateFlow(AppPreferences.DEFAULT_CHUNK_SIZE)
     val overlapSize = MutableStateFlow(AppPreferences.DEFAULT_OVERLAP_SIZE)
+    val chunkSize = MutableStateFlow(AppPreferences.DEFAULT_CHUNK_SIZE)
     val onnxDeviceThreads = MutableStateFlow(AppPreferences.DEFAULT_ONNX_DEVICE_THREADS)
+    val parallelChunks = MutableStateFlow(AppPreferences.DEFAULT_PARALLEL_CHUNKS)
+    val useGpu = MutableStateFlow(true)
     val fbcnnStrength = MutableStateFlow(AppPreferences.DEFAULT_FBCNN_STRENGTH)
     val importedModels = MutableStateFlow<Map<ModelType, List<String>>>(emptyMap())
     val oidnHdr = MutableStateFlow(false)
     val oidnSrgb = MutableStateFlow(false)
     val oidnQuality = MutableStateFlow(AppPreferences.DEFAULT_OIDN_QUALITY)
-    val oidnMaxMemoryMB = MutableStateFlow(AppPreferences.DEFAULT_OIDN_MAX_MEMORY_MB)
     val oidnNumThreads = MutableStateFlow(AppPreferences.DEFAULT_OIDN_NUM_THREADS)
     val oidnInputScale = MutableStateFlow(AppPreferences.DEFAULT_OIDN_INPUT_SCALE)
 
@@ -51,7 +52,6 @@ class SettingsViewModel : ViewModel() {
 
     private fun updateActiveModel(model: ActiveModel) {
         activeModel.value = model
-        appPreferences?.saveProcessingMode(model.type)
     }
 
     private suspend fun installedModels(type: ModelType): List<String> =
@@ -59,12 +59,12 @@ class SettingsViewModel : ViewModel() {
 
     private suspend fun activateStarterModel(name: String) {
         setActiveModel(name)
-        importedModels.update { it + (ModelType.ONNX to installedModels(ModelType.ONNX)) }
+        importedModels.update { it + (ModelType.LITERT to installedModels(ModelType.LITERT)) }
     }
 
     fun setActiveModel(name: String) {
         val type = ModelType.fromFilename(name) ?: return
-        modelManager?.setActiveModel(name)
+        (modelManager ?: ModelManager.get(App.ctx)).setActiveModel(name)
         updateActiveModel(ActiveModel(type, name))
     }
 
@@ -72,19 +72,20 @@ class SettingsViewModel : ViewModel() {
         if (isInitialized) return
         isInitialized = true
         appPreferences = AppPreferences()
-        modelManager = ModelManager.create(App.ctx)
+        modelManager = ModelManager.get(App.ctx)
         val prefs = appPreferences!!
-
-        with(prefs) {
-            chunkSize.value = loadChunkSize()
-            overlapSize.value = loadOverlapSize()
-            onnxDeviceThreads.value = loadOnnxDeviceThreads()
-            fbcnnStrength.value = loadFbcnnStrength()
-            oidnHdr.value = loadOidnHdr()
-            oidnSrgb.value = loadOidnSrgb()
-            oidnQuality.value = loadOidnQuality()
-            oidnNumThreads.value = loadOidnNumThreads()
-            oidnInputScale.value = loadOidnInputScale()
+        prefs.let {
+            chunkSize.value = it.loadChunkSize()
+            overlapSize.value = it.loadOverlapSize()
+            onnxDeviceThreads.value = it.loadOnnxDeviceThreads()
+            parallelChunks.value = it.loadParallelChunks()
+            useGpu.value = it.loadUseGpu()
+            fbcnnStrength.value = it.loadFbcnnStrength()
+            oidnHdr.value = it.loadOidnHdr()
+            oidnSrgb.value = it.loadOidnSrgb()
+            oidnQuality.value = it.loadOidnQuality()
+            oidnNumThreads.value = it.loadOidnNumThreads()
+            oidnInputScale.value = it.loadOidnInputScale()
         }
 
         viewModelScope.launch {
@@ -94,14 +95,9 @@ class SettingsViewModel : ViewModel() {
             val installed = ModelType.entries.associateWith { installedModels(it) }
             importedModels.value = installed
             val allModels = installed.values.flatten()
-            val savedType = prefs.loadProcessingMode()?.takeIf { it.enabled }
-            val savedName = savedType?.let { type ->
-                withContext(Dispatchers.IO) { modelManager?.getActiveModelName(type) }?.takeIf {
-                    installed[type]?.contains(
-                        it
-                    ) == true
-                }
-            }
+            val saved = prefs.loadActiveModel()?.takeIf { it.type.enabled }
+            val savedType = saved?.type
+            val savedName = saved?.modelName?.takeIf { installed[saved.type]?.contains(it) == true }
             activeModel.value = ActiveModel(savedType, savedName)
             if (savedName == null && allModels.isNotEmpty()) {
                 val starterName = allModels.find { it == ModelManager.STARTER_MODEL_NAME }
@@ -115,7 +111,7 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    fun refreshInstalledModels(type: ModelType = ModelType.ONNX) {
+    fun refreshInstalledModels(type: ModelType = ModelType.LITERT) {
         viewModelScope.launch {
             val installed = installedModels(type)
             val active =
@@ -160,7 +156,7 @@ class SettingsViewModel : ViewModel() {
     }
 
     fun deleteModel(
-        modelName: String, type: ModelType = ModelType.ONNX, onDeleted: (String) -> Unit = {}
+        modelName: String, type: ModelType = ModelType.LITERT, onDeleted: (String) -> Unit = {}
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val nextModel = modelManager?.deleteModel(modelName, type)
@@ -179,17 +175,22 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    fun hasActiveModel(type: ModelType? = ModelType.ONNX) =
+    fun hasActiveModel(type: ModelType? = ModelType.LITERT) =
         type?.let { modelManager?.hasActiveModel(it) } ?: false
+
+    fun setParallelChunks(count: Int) =
+        persistPref(parallelChunks, count) { appPreferences?.saveParallelChunks(it) }
 
     fun setChunkSize(size: Int) = persistPref(chunkSize, size) { appPreferences?.saveChunkSize(it) }
 
     fun setOverlapSize(size: Int) =
         persistPref(overlapSize, size) { appPreferences?.saveOverlapSize(it) }
 
-    fun setOnnxDeviceThreads(numThreads: Int) = persistPref(onnxDeviceThreads, numThreads) {
-        appPreferences?.saveOnnxDeviceThreads(it)
-    }
+    fun setOnnxDeviceThreads(numThreads: Int) =
+        persistPref(onnxDeviceThreads, numThreads) { appPreferences?.saveOnnxDeviceThreads(it) }
+
+    fun setUseGpu(enabled: Boolean) =
+        persistPref(useGpu, enabled) { appPreferences?.saveUseGpu(it) }
 
     fun setFbcnnStrength(strength: Float) {
         persistPref(fbcnnStrength, strength) { appPreferences?.saveFbcnnStrength(it) }

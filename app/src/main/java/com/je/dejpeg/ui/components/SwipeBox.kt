@@ -62,6 +62,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private val SwipeVelocityThreshold = 125.dp
+
 data class SwipeSide(
     val action: () -> (() -> Unit)?,
     val icon: ImageVector,
@@ -138,7 +140,7 @@ fun SwipeBox(
                 }, onDragEnd = {
                     val endVelocity = velocityTracker.calculateVelocity().x * directionMultiplier
                     val thresholdPx = currentThreshold(maxWidthPx)
-                    val velocityThresholdPx = 125.dp.toPx()
+                    val velocityThresholdPx = SwipeVelocityThreshold.toPx()
                     val startToEndQualified =
                         dragOffset > 0f && (dragOffset >= thresholdPx || endVelocity >= velocityThresholdPx)
                     val endToStartQualified =

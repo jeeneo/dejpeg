@@ -25,6 +25,7 @@ object ExifOrientation {
     private const val MARKER_APP1 = 0xFFE1
     private const val EXIF_HEADER = "Exif"
     private const val TAG_ORIENTATION = 0x0112
+    fun isTransposed(orientation: Int): Boolean = orientation in 5..8
     fun getOrientation(file: File): Int = try {
         BufferedInputStream(FileInputStream(file)).use { getOrientation(it) }
     } catch (_: Exception) {

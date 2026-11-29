@@ -33,4 +33,4 @@ choose a patch config and run in the repos root:
 
 then run the build script `bash oidn/build.sh`
 
-and finally `./gradlew clean assembleDebug` (or release)
+and finally `./gradlew assembleOidnDebug` (or `./gradlew assembleOidnRelease`)

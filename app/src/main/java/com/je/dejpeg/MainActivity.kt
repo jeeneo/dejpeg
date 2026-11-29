@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GNU Affero General Public License v3.0 or later
  */
 
+@file:Suppress("SpellCheckingInspection")
+
 package com.je.dejpeg
 
 import android.Manifest
@@ -31,8 +33,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
@@ -52,6 +57,7 @@ import com.je.dejpeg.ui.components.SnackbarController
 import com.je.dejpeg.ui.components.SnackySnackbarHostState
 import com.je.dejpeg.ui.processing.ProcessingScreen
 import com.je.dejpeg.ui.processing.ProcessingViewModel
+import com.je.dejpeg.ui.settings.OnnxModelsDialog
 import com.je.dejpeg.ui.settings.SettingsViewModel
 import com.je.dejpeg.ui.view.ImageMode
 import com.je.dejpeg.ui.view.ImageScreen
@@ -72,10 +78,6 @@ class App : Application() {
         val state: AppState by lazy {
             AppState(prefs)
         }
-
-        internal fun initializeForPreview(context: Context) {
-            ctx = context.applicationContext
-        }
     }
 
     override fun onCreate() {
@@ -85,22 +87,16 @@ class App : Application() {
 }
 
 class MainActivity : ComponentActivity() {
-    private var handledIntentHash: Int? = null
+    private var handledIntent: Intent? = null
     private val imageRepository by lazy { ImageRepository.getInstance() }
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        @Suppress("ControlFlowWithEmptyBody") if (isGranted) {
-            // granted
-        } else {
-            // denied - nothing shown cause its annoying
-        }
-    }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        val modelManager = ModelManager.create(this)
+        val modelManager = ModelManager.get(this)
         modelManager.initializeStarterModel()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -129,9 +125,8 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun handleShareIntent(intent: Intent?) {
         if (intent == null) return
-        val hash = System.identityHashCode(intent)
-        if (hash == handledIntentHash) return
-        handledIntentHash = hash
+        if (intent === handledIntent) return
+        handledIntent = intent
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -157,15 +152,16 @@ class MainActivity : ComponentActivity() {
     private fun addSharedUri(uri: Uri) {
         try {
             contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (e: Exception) {
-            Log.i("addSharedUri", "Error adding shared URI: $e")
+            Log.w("MainActivity", "Failed to persist read permission for $uri", e)
         }
         imageRepository.addSharedUri(uri)
     }
 }
 
+@Suppress("SimplifyBooleanWithConstants")
 @Composable
 fun ScreenController() {
     val settingsViewModel: SettingsViewModel = viewModel()
@@ -194,6 +190,21 @@ fun ScreenController() {
     }
     val context = App.ctx
     RecoveryDialog(imageRepository = imageRepository)
+    val modelManager = remember { ModelManager.get(context) }
+    var showOnnxDialog by remember {
+        mutableStateOf(!BuildConfig.ONNX_ENABLED && modelManager.getLegacyOnnxModels().isNotEmpty())
+    }
+    val uriHandler = LocalUriHandler.current
+    if (showOnnxDialog) {
+        OnnxModelsDialog(
+            onDelete = {
+                modelManager.deleteLegacyOnnxModels()
+                showOnnxDialog = false
+            },
+            onClose = { showOnnxDialog = false },
+            onInfo = { uriHandler.openUri("https://codeberg.org/dryerlint/dejpeg/src/branch/main/models/state.md") })
+    }
+
     SnackBarBox(snackbarHostState = snackbarHostState, controller = snackbarController) {
         Scaffold(
             contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top)
@@ -207,6 +218,7 @@ fun ScreenController() {
                     processingViewModel = viewModel,
                     settingsViewModel = settingsViewModel,
                     onOpenImage = { mode ->
+                        viewModel.markViewed(mode.imageId)
                         context.startActivity(
                             imageIntent(context, mode).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
@@ -267,9 +279,7 @@ class BrisqueActivity : ComponentActivity() {
         setContent {
             ActivityContent { imageRepository ->
                 BRISQUEScreen(
-                    imageRepository = imageRepository,
-                    imageId = imageId,
-                    onBack = { finish() })
+                    imageRepository = imageRepository, imageId = imageId, onBack = { finish() })
             }
         }
     }

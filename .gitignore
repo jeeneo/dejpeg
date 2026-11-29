@@ -11,6 +11,4 @@ opencv
 brsq.py
 *.bin
 oidnroot
-brsq
-/.androidide
-platform-*
+.venv/

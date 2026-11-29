@@ -1,14 +1,19 @@
+/*
+ * SPDX-FileCopyrightText: 2025 - 2026 dryerlint <https://codeberg.org/dryerlint>
+ * SPDX-License-Identifier: GNU Affero General Public License v3.0 or later
+ */
+
 package com.je.dejpeg.processing
 
-import android.content.Context
 import android.graphics.Bitmap
 import com.je.dejpeg.BuildConfig
-import com.je.dejpeg.R
+import com.je.dejpeg.utils.ImageLoadingHelper
+import com.je.dejpeg.utils.ImageSource
 import com.je.dejpeg.utils.PortableFloatMap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.je.dejpeg.utils.recycleIfNeeded
+import java.io.File
 
-class OIDNProcessor(private val context: Context) : Processor {
+class OIDNProcessor {
     companion object {
         init {
             if (BuildConfig.OIDN_ENABLED) {
@@ -30,74 +35,28 @@ class OIDNProcessor(private val context: Context) : Processor {
         inputScale: Float
     ): FloatArray?
 
-    @Volatile
-    private var isCancelled = false
-
-    override fun cancelProcessing() {
-        isCancelled = true
-    }
-
-    override suspend fun processImage(
-        inputBitmap: Bitmap,
-        params: ProcessingParams,
-        callback: Processor.ProcessCallback
-    ) = withContext(Dispatchers.Default) {
-        if (params !is ProcessingParams.OIDN) {
-            throw IllegalArgumentException("OIDNProcessor requires ProcessingParams.Oidn")
-        }
-        isCancelled = false
+    fun run(file: File, params: ProcessingParams.OIDN): Bitmap {
+        val source = ImageLoadingHelper.loadBitmap(ImageSource.FromFile(file))
+            ?: throw IllegalStateException("Failed to decode bitmap")
         try {
-            withContext(Dispatchers.Main) { callback.onProgress(context.getString(R.string.processing)) }
-            val config = Bitmap.Config.ARGB_8888
-            val result = processChunk(
-                inputBitmap,
-                params.weightsPath,
-                params.numThreads,
-                params.quality,
-                params.maxMemoryMB,
-                params.hdr,
-                params.srgb,
-                params.inputScale,
-                config
-            )
-            withContext(Dispatchers.Main) { callback.onComplete(result) }
-        } catch (e: Exception) {
-            val msg = if (isCancelled) context.getString(R.string.error_processing_cancelled)
-            else e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            withContext(Dispatchers.Main) { callback.onError(msg) }
-        }
-    }
-
-    private fun processChunk(
-        src: Bitmap,
-        weightsPath: String?,
-        numThreads: Int,
-        quality: Int,
-        maxMemoryMB: Int,
-        hdr: Boolean,
-        srgb: Boolean,
-        inputScale: Float,
-        config: Bitmap.Config
-    ): Bitmap {
-        return try {
-            val (pfm, alphaBuf) = PortableFloatMap.fromBitmap(src)
-
+            val (pfm, alphaBuf) = PortableFloatMap.fromBitmap(source)
             val denoised = nativeDenoise(
                 pfm.pixels,
                 pfm.width,
                 pfm.height,
-                weightsPath,
-                numThreads,
-                quality,
-                maxMemoryMB,
-                hdr,
-                srgb,
-                inputScale
+                params.weightsPath,
+                params.numThreads,
+                params.quality,
+                0,
+                params.hdr,
+                params.sRGB,
+                params.inputScale
             ) ?: throw RuntimeException("Oidn native denoise failed (is a model loaded?)")
-
-            PortableFloatMap.toBitmap(denoised, pfm.width, pfm.height, alphaBuf, config)
-        } catch (e: Exception) {
-            throw RuntimeException("Error: ${e.message}", e)
+            return PortableFloatMap.toBitmap(
+                denoised, pfm.width, pfm.height, alphaBuf, Bitmap.Config.ARGB_8888
+            )
+        } finally {
+            source.recycleIfNeeded()
         }
     }
 }

@@ -5,96 +5,94 @@
 
 package com.je.dejpeg.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.Log
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
 import com.je.dejpeg.R
-import com.je.dejpeg.data.AppPreferences
+import com.je.dejpeg.data.ExportFormat
+import com.je.dejpeg.data.ExportOptions
 import com.je.dejpeg.data.HapticPatterns
-import com.je.dejpeg.data.ImageRepository
-import com.je.dejpeg.ui.processing.ImageItem
-import com.je.dejpeg.ui.processing.ImageSource
-import com.je.dejpeg.utils.CacheManager
-import com.je.dejpeg.utils.ImageLoadingHelper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.je.dejpeg.data.SaveRequest
 import kotlin.math.roundToInt
-import com.je.dejpeg.utils.ImageSource as ImageLoadSource
 
 @Composable
 fun StyledAlertDialog(
@@ -108,7 +106,8 @@ fun StyledAlertDialog(
     dismissButtonText: String = "",
     blocking: Boolean = false,
     icon: ImageVector? = null,
-    confirmButtonColor: Color? = null
+    confirmButtonColor: Color? = null,
+    confirmEnabled: Boolean = true
 ) {
     AlertDialog(
         onDismissRequest = {
@@ -133,6 +132,7 @@ fun StyledAlertDialog(
         confirmButton = {
             MorphButton(
                 label = confirmButtonText,
+                enabled = confirmEnabled,
                 onClick = { HapticPatterns.tap(); confirmButton() },
                 colors = confirmButtonColor?.let { ButtonDefaults.buttonColors(containerColor = it) }
                     ?: ButtonDefaults.buttonColors())
@@ -149,82 +149,306 @@ fun StyledAlertDialog(
         })
 }
 
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SaveImageDialog(
+    title: String? = null,
     defaultFilename: String,
-    initialSaveAll: Boolean = false,
+    initialFormat: ExportFormat = ExportOptions().format,
+    initialQuality: Int = ExportOptions.DEFAULT_QUALITY,
+    initialShowQuality: Boolean = false,
+    batchOptions: Boolean = true,
     overwriteMode: Boolean = false,
+    confirmLabel: String = stringResource(R.string.save),
+    dismissLabel: String = stringResource(R.string.nope),
     onDismissRequest: () -> Unit,
-    onSave: (String, Boolean, Boolean) -> Unit
+    onSave: (SaveRequest) -> Unit,
 ) {
-    val fileExt = defaultFilename.substringBeforeLast('.')
-    var textState by remember(defaultFilename) { mutableStateOf(fileExt) }
-    var saveAll by remember(initialSaveAll) { mutableStateOf(initialSaveAll) }
+    var textState by remember(defaultFilename) {
+        mutableStateOf(
+            TextFieldValue(
+                text = defaultFilename,
+                selection = TextRange(0, defaultFilename.length),
+            )
+        )
+    }
+    var format by remember(initialFormat) { mutableStateOf(initialFormat) }
     var skipNext by remember { mutableStateOf(false) }
-    val colors =
-        ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    var fileNameFocused by remember { mutableStateOf(false) }
+    var showQuality by remember(initialShowQuality) { mutableStateOf(initialShowQuality) }
+    val qualityState = rememberSliderState(
+        value = initialQuality.toFloat(),
+        steps = ExportOptions.QUALITY_STEPS,
+        trackRange = ExportOptions.MIN_QUALITY.toFloat()..ExportOptions.MAX_QUALITY.toFloat(),
+    )
+    var dialogFocusManager by remember { mutableStateOf<FocusManager?>(null) }
+    val title = title ?: if (showQuality && initialShowQuality) "Quality" else "Change filename"
     StyledAlertDialog(
+        modifier = Modifier.pointerInput(Unit) {
+            detectTapGestures { dialogFocusManager?.clearFocus() }
+        },
         onDismissRequest = onDismissRequest,
-        confirmButton = { onSave(sanitizeFilename(textState), saveAll, skipNext) },
+        confirmButton = {
+            onSave(
+                SaveRequest(
+                    name = textState.text,
+                    disablePrompt = skipNext,
+                    options = ExportOptions(
+                        format = format,
+                        quality = qualityState.value.roundToInt(),
+                    ),
+                )
+            )
+        },
         dismissButton = { onDismissRequest() },
         title = {
-            Text(stringResource(if (overwriteMode) R.string.overwrite_image else R.string.save_image))
+            Text(title)
         },
         contents = {
+            val dialogFocus = LocalFocusManager.current
+            SideEffect { dialogFocusManager = dialogFocus }
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            val imeVisible = WindowInsets.isImeVisible
+            var wasImeVisible by remember { mutableStateOf(false) }
+            LaunchedEffect(imeVisible) {
+                if (wasImeVisible && !imeVisible) dialogFocusManager?.clearFocus()
+                wasImeVisible = imeVisible
+            }
             Column(verticalArrangement = Arrangement.spacedBy(GroupedListSpacing)) {
+                AnimatedVisibility(
+                    visible = showQuality && format.supportsQuality,
+                    enter = expandVertically(
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()
+                    ) + fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+                    exit = shrinkVertically(
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()
+                    ) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+                ) {
+                    QualityRow(qualityState)
+                }
+
                 OutlinedTextField(
                     value = textState,
                     onValueChange = { textState = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { dialogFocusManager?.clearFocus() }),
+                    placeholder = { Text(stringResource(R.string.filename)) },
                     singleLine = true,
-                    label = { Text(stringResource(R.string.filename)) },
+                    shape = RoundedCornerShape(48.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { fileNameFocused = it.isFocused },
+                    trailingIcon = {
+                        AnimatedVisibility(
+                            visible = !fileNameFocused,
+                            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        ) {
+                            if (overwriteMode) {
+                                Text(
+                                    text = format.label,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(end = 16.dp),
+                                )
+                            } else {
+                                FormatSelector(
+                                    format = format,
+                                    onFormatChange = { format = it },
+                                    onLongPress = if (format.supportsQuality) {
+                                        { showQuality = !showQuality }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                        }
+                    },
                     isError = overwriteMode,
                     supportingText = if (overwriteMode) {
                         { Text(stringResource(R.string.already_exists)) }
-                    } else null)
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (!overwriteMode) {
-                    SegmentedListItem(
-                        colors = colors,
-                        shapes = segmentedListShapes(1, 2),
-                        onClick = { HapticPatterns.tap(); saveAll = !saveAll },
-                        leadingContent = {
-                            Checkbox(
-                                checked = saveAll,
-                                onCheckedChange = { HapticPatterns.tap(); saveAll = it },
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }) {
-                        Text(
-                            stringResource(R.string.save_all),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    SegmentedListItem(
-                        colors = colors,
-                        shapes = segmentedListShapes(2, 2),
-                        onClick = { HapticPatterns.tap(); skipNext = !skipNext },
-                        leadingContent = {
-                            Checkbox(
-                                checked = skipNext,
-                                onCheckedChange = { HapticPatterns.tap(); skipNext = it },
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }) {
-                        Text(
-                            stringResource(R.string.dont_show_dialog),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    } else null,
+                )
+                if (batchOptions && !overwriteMode) {
+                    BatchOptions(
+                        skipNext = skipNext,
+                        onSkipNextChange = { skipNext = it },
+                    )
                 }
             }
         },
-        confirmButtonText = stringResource(R.string.save),
-        dismissButtonText = stringResource(R.string.nope)
+        confirmButtonText = confirmLabel,
+        dismissButtonText = dismissLabel,
+        confirmEnabled = textState.text.isNotBlank(),
     )
+}
+
+@Composable
+fun FormatSelector(
+    format: ExportFormat,
+    onFormatChange: (ExportFormat) -> Unit,
+    contentColor: Color = MaterialTheme.colorScheme.primary,
+    onLongPress: (() -> Unit)? = null,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var longPressConsumed by remember { mutableStateOf(false) }
+    val longPressCallback by rememberUpdatedState(onLongPress)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (menuExpanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "chevronRotation",
+    )
+    Box {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = {
+                    if (longPressConsumed) {
+                        longPressConsumed = false
+                        return@TextButton
+                    }
+                    HapticPatterns.tap()
+                    onFormatChange(
+                        ExportFormat.entries[(ExportFormat.entries.indexOf(format) + 1) % ExportFormat.entries.size]
+                    )
+                },
+                colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
+                modifier = if (onLongPress != null) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(pass = PointerEventPass.Initial)
+                            val longPressed = withTimeoutOrNull(
+                                viewConfiguration.longPressTimeoutMillis
+                            ) {
+                                var pressed: Boolean
+                                do {
+                                    pressed = awaitPointerEvent(
+                                        pass = PointerEventPass.Initial
+                                    ).changes.any { it.pressed }
+                                } while (pressed)
+                                false
+                            } == null
+                            if (longPressed) {
+                                longPressConsumed = true
+                                HapticPatterns.longPress()
+                                longPressCallback?.invoke()
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            ) {
+                Text(
+                    text = format.label,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            IconButton(onClick = {
+                HapticPatterns.tap()
+                menuExpanded = true
+            }) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.select_format),
+                    modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            ExportFormat.entries.forEach { option ->
+                val isSelected = format == option
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = option.label,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    trailingIcon = {
+                        if (isSelected) {
+                            Icon(Icons.Rounded.Check, contentDescription = null)
+                        } else {
+                            Box(Modifier.size(24.dp))
+                        }
+                    },
+                    onClick = {
+                        HapticPatterns.tap()
+                        onFormatChange(option)
+                        menuExpanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityRow(state: SliderState) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .padding(top = 4.dp, bottom = 16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.quality),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.width(52.dp),
+        )
+        Slider(
+            state = state,
+            onValueChange = {
+                HapticPatterns.tap()
+                state.value = it
+            },
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "${state.value.roundToInt()}",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.width(32.dp),
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+@Composable
+private fun BatchOptions(
+    skipNext: Boolean,
+    onSkipNextChange: (Boolean) -> Unit,
+) {
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    SegmentedListItem(
+        colors = colors,
+        shapes = segmentedListShapes(1, 1),
+        onClick = { HapticPatterns.tap(); onSkipNextChange(!skipNext) },
+        leadingContent = {
+            Checkbox(
+                checked = skipNext,
+                onCheckedChange = { HapticPatterns.tap(); onSkipNextChange(it) },
+                modifier = Modifier.size(32.dp),
+            )
+        },
+    ) {
+        Text(
+            stringResource(R.string.dont_show_dialog),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -343,439 +567,4 @@ fun CancelProcessingDialog(
         dismissButtonText = stringResource(R.string.nope),
         confirmButtonColor = MaterialTheme.colorScheme.error
     )
-}
-
-@OptIn(
-    ExperimentalMaterial3Api::class
-)
-@Composable
-fun ImageSourceDialog(
-    onDismiss: () -> Unit,
-    onPick: (ImageSource) -> Unit,
-) {
-    val appPreferences = remember { AppPreferences() }
-    var setAsDefault by remember { mutableStateOf(false) }
-    val handleSelection: (ImageSource) -> Unit = { source ->
-        if (setAsDefault) appPreferences.saveDefaultImageSource(source.preferenceValue)
-        onPick(source)
-    }
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    val colors =
-        ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(GroupedListSpacing)
-        ) {
-            Text(
-                text = stringResource(R.string.select_image_source),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(GroupedListSpacing),
-                verticalArrangement = Arrangement.spacedBy(GroupedListSpacing)
-            ) {
-                item {
-                    SegmentedListItem(
-                        modifier = Modifier.height(100.dp),
-                        shapes = CornerRole(topStart = true).toListItemShapes(),
-                        colors = colors,
-                        content = {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.ic_gallery),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Text(stringResource(R.string.gallery))
-                            }
-                        },
-                        onClick = {
-                            HapticPatterns.tap()
-                            handleSelection(ImageSource.Gallery)
-                        })
-                }
-                item {
-                    SegmentedListItem(
-                        modifier = Modifier.height(100.dp),
-                        shapes = CornerRole(topEnd = true).toListItemShapes(),
-                        colors = colors,
-                        content = {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Photo,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Text(stringResource(R.string.media_picker))
-                            }
-                        },
-                        onClick = {
-                            HapticPatterns.tap()
-                            handleSelection(ImageSource.Internal)
-                        })
-                }
-                item {
-                    SegmentedListItem(
-                        modifier = Modifier.height(100.dp),
-                        shapes = CornerRole().toListItemShapes(),
-                        colors = colors,
-                        content = {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Folder,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Text(stringResource(R.string.documents))
-                            }
-                        },
-                        onClick = {
-                            HapticPatterns.tap()
-                            handleSelection(ImageSource.Documents)
-                        })
-
-                }
-                item {
-                    SegmentedListItem(
-                        modifier = Modifier.height(100.dp),
-                        shapes = CornerRole().toListItemShapes(),
-                        colors = colors,
-                        content = {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.CameraAlt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Text(stringResource(R.string.camera))
-                            }
-                        },
-                        onClick = {
-                            HapticPatterns.tap()
-                            handleSelection(ImageSource.Camera)
-                        })
-                }
-            }
-            SegmentedListItem(checked = setAsDefault, onCheckedChange = {
-                setAsDefault = it
-            }, shapes = segmentedListShapes(2, 2), colors = colors, content = {
-                Text(
-                    stringResource(R.string.set_as_default),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            })
-        }
-    }
-}
-
-private fun sanitizeFilename(input: String, fallback: String = "image"): String {
-    return input.trim().replace(Regex("[/\\\\:*?\"<>|]"), "_").takeIf { it.isNotBlank() }
-        ?: fallback
-}
-
-@Composable
-fun RecoveryDialog(
-    imageRepository: ImageRepository
-) {
-    data class RecoveryImage(
-        val imageId: String,
-        val label: String,
-        val processedBitmap: Bitmap,
-        val unprocessedBitmap: Bitmap?
-    )
-
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val recoveryImages = remember { mutableStateOf<List<RecoveryImage>>(emptyList()) }
-    val showDialog = remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        CacheManager.clearChunks(context)
-        CacheManager.clearAbandonedImages(context)
-        val cachedRecoveryImages = CacheManager.getRecoveryImages(context)
-        if (cachedRecoveryImages.isNotEmpty()) {
-            val existingIds = imageRepository.images.value.map { it.id }.toSet()
-            val newRecoveryImages = cachedRecoveryImages.filter { (id, _) -> id !in existingIds }
-            if (newRecoveryImages.isNotEmpty()) {
-                val loadedImages = mutableListOf<RecoveryImage>()
-                for ((imageId, file) in newRecoveryImages) {
-                    val processedBitmap = withContext(Dispatchers.IO) {
-                        BitmapFactory.decodeFile(file.absolutePath)
-                    }
-                    if (processedBitmap != null) {
-                        val unprocessedFile = CacheManager.getUnprocessedImage(context, imageId)
-                        val unprocessedBitmap = if (unprocessedFile != null) {
-                            withContext(Dispatchers.IO) {
-                                ImageLoadingHelper.loadBitmap(
-                                    ImageLoadSource.FromFile(
-                                        unprocessedFile
-                                    )
-                                )
-                            }
-                        } else null
-                        loadedImages.add(
-                            RecoveryImage(
-                                imageId,
-                                "Recovered_${imageId.take(8)}",
-                                processedBitmap,
-                                unprocessedBitmap
-                            )
-                        )
-                    }
-                }
-                recoveryImages.value = loadedImages
-                showDialog.value = loadedImages.isNotEmpty()
-            }
-        }
-    }
-
-    if (showDialog.value && recoveryImages.value.isNotEmpty()) {
-        val count = recoveryImages.value.size
-        val recoveredImagePrefix = stringResource(R.string.recovered_image_prefix)
-        val recoverButtonText = stringResource(R.string.recover)
-        val discardButtonText = stringResource(R.string.discard)
-
-        fun clearCache() {
-            Log.d("RecoveryDialog", "User chose to discard recovery images")
-            showDialog.value = false
-            scope.launch(Dispatchers.IO) {
-                CacheManager.getRecoveryImages(context).forEach { (id, _) ->
-                    CacheManager.deleteRecoveryPair(
-                        context, id, deleteProcessed = true, deleteUnprocessed = true
-                    )
-                }
-            }
-        }
-
-        StyledAlertDialog(onDismissRequest = { clearCache() }, blocking = true, confirmButton = {
-            Log.d("RecoveryDialog", "User chose to keep recovered images")
-            recoveryImages.value.forEach { img ->
-                val processed = img.processedBitmap
-                val unprocessedFile = CacheManager.getUnprocessedImage(context, img.imageId)
-                val uri = unprocessedFile?.let {
-                    FileProvider.getUriForFile(
-                        context, "${context.packageName}.provider", it
-                    )
-                }
-                imageRepository.addImage(
-                    ImageItem(
-                        id = img.imageId,
-                        uri = uri,
-                        filename = recoveredImagePrefix,
-                        inputBitmap = img.unprocessedBitmap ?: processed,
-                        outputBitmap = processed,
-                        thumbnailBitmap = ImageLoadingHelper.generateThumbnail(
-                            processed
-                        ),
-                        size = "${processed.width}x${processed.height}",
-                        hasBeenSaved = false
-                    )
-                )
-            }
-            showDialog.value = false
-        }, dismissButton = { clearCache() }, title = {
-            Text(
-                pluralStringResource(
-                    R.plurals.recover_images_title, count, count
-                )
-            )
-        }, contents = {
-            Column {
-                Text(pluralStringResource(R.plurals.recover_images_message, count, count))
-                Spacer(modifier = Modifier.height(ScreenHorizontalPadding))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    recoveryImages.value.take(3).forEach { img ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                        ) {
-                            Image(
-                                bitmap = img.processedBitmap.asImageBitmap(),
-                                contentDescription = stringResource(R.string.image),
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                    }
-                    if (count > 3) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+${count - 3}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-        }, confirmButtonText = recoverButtonText, dismissButtonText = discardButtonText)
-    }
-}
-
-@Composable
-fun Heading(title: String, modifier: Modifier = Modifier) {
-    Spacer(modifier = Modifier.height(6.dp))
-    Column(
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .padding(horizontal = 12.dp)
-            .fillMaxWidth()
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-    }
-}
-
-@Composable
-fun PowerSlider(
-    label: String? = null,
-    value: Int? = null,
-    powers: List<Int>,
-    maxAllowed: Int = Int.MAX_VALUE,
-    onChange: (Int) -> Unit,
-    hideValue: Boolean = false,
-) {
-    val effectivePowers = remember(powers, maxAllowed) {
-        powers.filter { it <= maxAllowed }.ifEmpty { listOf(powers.first()) }
-    }
-    val clampedValue = value?.coerceAtMost(effectivePowers.last())
-    var index by remember(clampedValue, effectivePowers) {
-        mutableIntStateOf(maxOf(effectivePowers.indexOf(clampedValue), 0))
-    }
-    val sliderState = rememberSliderState(
-        value = index.toFloat(),
-        steps = (effectivePowers.size - 2).coerceAtLeast(0),
-        trackRange = 0f..(effectivePowers.lastIndex.toFloat().coerceAtLeast(0f)),
-    )
-    LaunchedEffect(index) { sliderState.value = index.toFloat() }
-    LaunchedEffect(maxAllowed) {
-        if (value != null && value >= maxAllowed && effectivePowers.isNotEmpty()) {
-            onChange(effectivePowers.last())
-        }
-    }
-    Column {
-        Spacer(modifier = Modifier.height(4.dp))
-        Row {
-            if (label != null) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            if (!hideValue) Text(
-                " • ${effectivePowers[index]}",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Row {
-            Slider(
-                state = sliderState, onValueChange = {
-                    val newIdx = it.roundToInt().coerceIn(effectivePowers.indices)
-                    if (newIdx != index) {
-                        index = newIdx
-                        HapticPatterns.tap()
-                        onChange(effectivePowers[newIdx])
-                    }
-                }, enabled = effectivePowers.size > 1
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-    }
-}
-
-//noinspection MissingHapticFeedback
-@Composable
-fun LabeledSwitch(
-    title: String,
-    desc: String = "",
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (desc.isNotEmpty()) {
-                Text(
-                    text = desc,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Switch(
-            checked = checked,
-            thumbContent = {
-                Icon(
-                    imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            },
-            onCheckedChange = {
-                onCheckedChange(!checked)
-            },
-            modifier = Modifier
-                .padding(end = GroupedListSpacing)
-                .height(24.dp)
-                .aspectRatio(2f)
-                .wrapContentSize(Alignment.Center),
-        )
-    }
 }

@@ -1,7 +1,11 @@
 import java.io.File
 import java.util.Properties
 
+val oidnBuild = gradle.startParameter.taskNames.any { "oidn" in it.lowercase() }
+val onnxBuild = gradle.startParameter.taskNames.any { "onnx" in it.lowercase() }
+
 run {
+    if (!oidnBuild) return;
     val localPropsFile = rootDir.resolve("local.properties")
     val localProps = Properties()
     if (localPropsFile.exists()) {
@@ -23,12 +27,9 @@ run {
             localPropsFile.outputStream().use { stream -> localProps.store(stream, null) }
             println("Added cmake.dir=$cmakeHome into local.properties")
         }
-        else {
-            // println("cmake.dir=$cmakeHome already exists in local.properties")
-        }
     }
     else {
-        println("CMake binary not found in PATH. Please install CMake or set the CMAKE_BIN environment variable.")
+        println("CMake not found in PATH")
     }
 }
 
@@ -61,4 +62,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "DeJPEG"
 include(":app")
+if (onnxBuild) include(":onnx")
+if (oidnBuild) include(":oidn-jni")
 include(":build-tools:lint-rules")

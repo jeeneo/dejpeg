@@ -15,25 +15,11 @@ import java.io.FileOutputStream
 
 object CacheManager {
     private const val TAG = "CacheManager"
-    private const val CHUNKS_DIR = "processing_chunks"
     private const val UNPROCESSED_SUFFIX = "_unprocessed"
-
-    fun getChunksDir(context: Context): File {
-        return File(context.cacheDir, CHUNKS_DIR).apply {
-            if (!exists()) mkdirs()
-        }
-    }
-
-    fun clearChunks(context: Context) {
-        val chunksDir = File(context.cacheDir, CHUNKS_DIR)
-        if (chunksDir.exists()) {
-            val count = chunksDir.listFiles()?.size ?: 0
-            if (count > 0) {
-                Log.d(TAG, "Clearing $count interrupted chunk files")
-            }
-            chunksDir.deleteRecursively()
-        }
-    }
+    private const val OUTPUTS_DIR = "outputs"
+    private const val PROCESSED_SUFFIX = "_processed.png"
+    private const val SHARE_SUFFIX = "_share"
+    private const val LEGACY_SHARE_FILE = "shared_image.png"
 
     fun clearAbandonedImages(context: Context) {
         abandonedImages(context).forEach { file ->
@@ -43,7 +29,7 @@ object CacheManager {
         }
     }
 
-    suspend fun saveUnprocessedImage(context: Context, imageId: String, uri: Uri) =
+    suspend fun saveUnprocessedImage(context: Context, imageId: String, uri: Uri): Boolean =
         withContext(Dispatchers.IO) {
             try {
                 val extension = getFileExtension(context, uri)
@@ -53,16 +39,23 @@ object CacheManager {
                         TAG,
                         "Unprocessed image already exists for given imageId ($imageId), skipping save: ${file.name}"
                     )
-                    return@withContext
+                    return@withContext true
                 }
-                context.contentResolver.openInputStream(uri)?.use { input ->
+                val copied = context.contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(file).use { output ->
                         input.copyTo(output)
                     }
+                    true
+                } ?: false
+                if (copied) {
+                    Log.d(TAG, "Saved unprocessed for restore: ${file.name}")
+                } else {
+                    Log.e(TAG, "Failed to save unprocessed image for $imageId: source unavailable")
                 }
-                Log.d(TAG, "Saved unprocessed for restore: ${file.name}")
+                copied
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to save unprocessed image: ${e.message}")
+                Log.e(TAG, "Failed to save unprocessed image for $imageId", e)
+                false
             }
         }
 
@@ -83,43 +76,39 @@ object CacheManager {
         }
     }
 
-    fun deleteRecoveryPair(
-        context: Context,
-        imageId: String,
-        deleteProcessed: Boolean = true,
-        deleteUnprocessed: Boolean = true
-    ) {
-        if (deleteUnprocessed) {
-            context.cacheDir.listFiles()?.forEach { file ->
-                if (file.name.startsWith("${imageId}${UNPROCESSED_SUFFIX}.")) {
-                    if (file.delete()) {
-                        Log.d(TAG, "Deleted unprocessed image cache: ${file.name}")
-                    }
+    fun deleteImageFiles(context: Context, imageId: String) {
+        context.cacheDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("${imageId}${UNPROCESSED_SUFFIX}.")) {
+                if (file.delete()) {
+                    Log.d(TAG, "Deleted unprocessed image cache: ${file.name}")
                 }
             }
         }
-        if (deleteProcessed) {
-            val processedFile = File(context.cacheDir, "${imageId}_processed.png")
-            if (processedFile.exists() && processedFile.delete()) {
-                Log.d(TAG, "Deleted processed image cache: ${processedFile.name}")
-            }
+        val outputFile = getOutputFile(context, imageId)
+        if (outputFile.exists() && outputFile.delete()) {
+            Log.d(TAG, "Deleted processed output: ${outputFile.name}")
         }
-        Log.d(
-            TAG,
-            "Deleted recovery pair for imageId: $imageId (processed=$deleteProcessed, unprocessed=$deleteUnprocessed)"
-        )
     }
 
     fun getRecoveryImages(context: Context): List<Pair<String, File>> {
         val result = mutableListOf<Pair<String, File>>()
-        context.cacheDir.listFiles()?.forEach { file ->
-            if (file.isFile && file.name.endsWith("_processed.png")) {
-                val imageId = file.name.removeSuffix("_processed.png")
+        getOutputsDir(context).listFiles()?.forEach { file ->
+            if (file.isFile && file.name.endsWith(PROCESSED_SUFFIX)) {
+                val imageId = file.name.removeSuffix(PROCESSED_SUFFIX)
                 result.add(imageId to file)
             }
         }
         return result
     }
+
+    fun getOutputsDir(context: Context): File {
+        return File(context.filesDir, OUTPUTS_DIR).apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
+    fun getOutputFile(context: Context, imageId: String): File =
+        File(getOutputsDir(context), "$imageId$PROCESSED_SUFFIX")
 
     fun getUnprocessedImage(context: Context, imageId: String): File? {
         return context.cacheDir.listFiles()?.find { file ->
@@ -132,7 +121,7 @@ object CacheManager {
         context.cacheDir.listFiles()?.forEach { file ->
             if (file.isFile && file.name.contains(UNPROCESSED_SUFFIX)) {
                 val imageId = file.name.substringBefore(UNPROCESSED_SUFFIX)
-                val processedFile = File(context.cacheDir, "${imageId}_processed.png")
+                val processedFile = getOutputFile(context, imageId)
                 if (!processedFile.exists()) {
                     result.add(file)
                 }
@@ -142,11 +131,16 @@ object CacheManager {
         return result
     }
 
+    fun getShareFile(context: Context, source: File, extension: String): File =
+        File(context.cacheDir, "${source.nameWithoutExtension}$SHARE_SUFFIX.$extension")
+
     fun clearSharedImage(context: Context) {
-        val file = File(context.cacheDir, "shared_image.png")
-        if (file.exists()) {
-            file.delete()
-            Log.d(TAG, "Deleted shared_image.png")
+        context.cacheDir.listFiles()?.forEach { file ->
+            val isStagedShare =
+                file.name == LEGACY_SHARE_FILE || file.nameWithoutExtension.endsWith(SHARE_SUFFIX)
+            if (isStagedShare && file.delete()) {
+                Log.d(TAG, "Deleted shared file: ${file.name}")
+            }
         }
     }
 }

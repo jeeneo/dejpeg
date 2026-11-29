@@ -5,6 +5,7 @@
 
 package com.je.dejpeg.ui.brisque
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,12 +41,14 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +79,7 @@ import com.je.dejpeg.R
 import com.je.dejpeg.data.BrisqueSettings
 import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.ImageRepository
+import com.je.dejpeg.data.SaveState
 import com.je.dejpeg.ui.components.CornerRole
 import com.je.dejpeg.ui.components.GroupedListSpacing
 import com.je.dejpeg.ui.components.MorphButton
@@ -85,6 +89,9 @@ import com.je.dejpeg.ui.components.toListItemShapes
 import com.je.dejpeg.ui.components.toShape
 import com.je.dejpeg.ui.processing.SaveProgressDialog
 import com.je.dejpeg.ui.view.BeforeAfterSlider
+import com.je.dejpeg.utils.ImageLoadingHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -102,7 +109,7 @@ fun BRISQUEScreen(
 
     val viewModel: BrisqueViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { BrisqueViewModel(image.inputBitmap, image.filename) }
+            initializer { BrisqueViewModel(image.thumbnailBitmap, image.filename) }
         })
     val state by viewModel.imageState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
@@ -115,6 +122,10 @@ fun BRISQUEScreen(
 
     LaunchedEffect(image.id) {
         viewModel.initialize(context)
+        val full = withContext(Dispatchers.IO) {
+            ImageLoadingHelper.loadFullImage(context, image.id, image.uri)
+        }
+        if (full != null) viewModel.replaceOriginalBitmap(full)
     }
 
     Column(
@@ -146,8 +157,8 @@ fun BRISQUEScreen(
             }
         })
 
-        LaunchedEffect(state.originalBitmap) {
-            if (state.originalBitmap.height >= 1920 || state.originalBitmap.width >= 1920) {
+        LaunchedEffect(image.id) {
+            if (image.sourceHeight >= 1920 || image.sourceWidth >= 1920) {
                 showSizeWarning = true
             }
         }
@@ -323,8 +334,8 @@ fun BRISQUEScreen(
         onDismissRequest = { showSizeWarning = false },
         confirmButton = { showSizeWarning = false },
         dismissButton = { showSizeWarning = false },
-        title = { Text("Size warning") },
-        contents = { Text("This image is quite large, descaling it might cause issues or crashes") },
+        title = { Text(stringResource(R.string.size_warning)) },
+        contents = { Text(stringResource(R.string.size_warning_message)) },
         confirmButtonText = stringResource(R.string.ok)
     )
 
@@ -346,8 +357,8 @@ fun BRISQUEScreen(
     if (showSettings) {
         BrisqueSettingsDialog(
             settings = settings,
-            imageWidth = image.inputBitmap.width,
-            imageHeight = image.inputBitmap.height,
+            imageWidth = image.sourceWidth,
+            imageHeight = image.sourceHeight,
             onDismiss = { showSettings = false },
             onSave = { newSettings ->
                 viewModel.updateSettings(newSettings)
@@ -358,8 +369,7 @@ fun BRISQUEScreen(
     (saveState as? SaveState.Saving)?.let { SaveProgressDialog(it) }
 
     if (showViewer) {
-        @Suppress("DEPRECATION") val sheetState =
-            rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showViewer = false },
             sheetState = sheetState,
@@ -484,6 +494,7 @@ private fun sharpnessScoreInfo(score: Float): ScoreInfo = when {
     else -> ScoreInfo(Color(0xFFF44336), stringResource(R.string.sharpness_blurry))
 }
 
+@SuppressLint("MissingHapticFeedback")
 @Composable
 private fun BrisqueSettingsDialog(
     settings: BrisqueSettings,
@@ -618,7 +629,7 @@ private fun SettingSlider(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        Slider(
+        @SuppressLint("MissingHapticFeedback") Slider(
             state = sliderState,
             onValueChange = { raw ->
                 val index =

@@ -39,6 +39,7 @@ if [[ -f "$FASTLANE_FILE" ]]; then
         echo "since it's a prerelease you survive for now, sending anyway"
       else
         echo "aborting release"
+        exit 1
       fi
   fi
 else

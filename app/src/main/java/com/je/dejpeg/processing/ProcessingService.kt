@@ -7,114 +7,154 @@ package com.je.dejpeg.processing
 
 import android.app.Notification
 import android.app.Service
-import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
-import android.os.Binder
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Message
+import android.os.Messenger
 import android.os.Process
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.core.content.ContextCompat
+import androidx.core.os.BundleCompat
 import com.je.dejpeg.BuildConfig
 import com.je.dejpeg.R
-import com.je.dejpeg.data.AppPreferences
-import com.je.dejpeg.utils.CacheManager
-import com.je.dejpeg.utils.ImageLoadingHelper
-import com.je.dejpeg.utils.ImageSource
-import com.je.dejpeg.utils.ModelManager
-import com.je.dejpeg.utils.ModelType
+import com.je.dejpeg.processing.litert.LiteRtProcessor
+import com.je.dejpeg.processing.onnx.OnnxRunner
 import com.je.dejpeg.utils.NotificationService
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import com.je.dejpeg.utils.recycleIfNeeded
 import java.io.File
-import java.io.FileOutputStream
+import java.util.concurrent.Executors
 
 class ProcessingService : Service() {
     companion object {
-        const val ACTION_PROCESS = "com.je.dejpeg.action.PROCESS"
+        const val START = 1
+        const val CANCEL = 2
+        const val PROGRESS = 3
+        const val DONE = 4
+        const val FAILED = 5
+        const val CANCELLED = 6
+        const val MERGING = 7
+        const val KEY_IN = "in"
+        const val KEY_OUT = "out"
+        const val KEY_PARAMS = "params"
+        const val KEY_MSG = "msg"
         const val ACTION_CANCEL = "com.je.dejpeg.action.CANCEL"
-        const val ACTION_UI_APPLIED = "com.je.dejpeg.action.UI_APPLIED"
-        const val EXTRA_UI_VISIBLE = "extra_ui_visible"
-        const val EXTRA_URI = "extra_uri"
-        const val EXTRA_FILENAME = "extra_filename"
-        const val EXTRA_IMAGE_ID = "extra_image_id"
-        const val EXTRA_STRENGTH = "extra_strength"
-        const val EXTRA_CHUNK_SIZE = "extra_chunk_size"
-        const val EXTRA_OVERLAP_SIZE = "extra_overlap_size"
-        const val EXTRA_ONNX_DEVICE_THREADS = "extra_onnx_device_threads"
-        const val EXTRA_MODEL_NAME = "extra_model_name"
-        const val EXTRA_PROCESSING_MODE = "extra_processing_mode"
-        const val EXTRA_OIDN_WEIGHTS_PATH = "extra_oidn_weights_path"
-        const val EXTRA_OIDN_HDR = "extra_oidn_hdr"
-        const val EXTRA_OIDN_SRGB = "extra_oidn_srgb"
-        const val EXTRA_OIDN_QUALITY = "extra_oidn_quality"
-        const val EXTRA_OIDN_MAX_MEMORY_MB = "extra_oidn_max_memory_mb"
-        const val EXTRA_OIDN_NUM_THREADS = "extra_oidn_num_threads"
-        const val EXTRA_OIDN_INPUT_SCALE = "extra_oidn_input_scale"
-        const val EXTRA_USE_GPU = "extra_use_gpu"
-        const val PROGRESS_ACTION = "com.je.dejpeg.action.PROGRESS"
-        const val PROGRESS_EXTRA_MESSAGE = "extra_message"
-        const val PROGRESS_EXTRA_COMPLETED_CHUNKS = "extra_completed_chunks"
-        const val PROGRESS_EXTRA_TOTAL_CHUNKS = "extra_total_chunks"
-        const val PROGRESS_EXTRA_PARALLEL_CHUNKS = "extra_parallel_chunks"
-        const val COMPLETE_ACTION = "com.je.dejpeg.action.COMPLETE"
-        const val COMPLETE_EXTRA_PATH = "extra_path"
-        const val ERROR_ACTION = "com.je.dejpeg.action.ERROR"
-        const val ERROR_EXTRA_MESSAGE = "extra_message"
-        const val PID_ACTION = "com.je.dejpeg.action.PID"
-        const val PID_EXTRA_VALUE = "extra_pid"
-
-        /** How long a completion notice stays up when the app is not on screen to show it. */
-        private const val COMPLETION_NOTICE_MS = 3000L
     }
 
-    class LocalBinder : Binder()
-
-    private val binder = LocalBinder()
-
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var currentJob: Job? = null
-    private var currentImageId: String? = null
-    private var modelManager: ModelManager? = null
-    private lateinit var processors: Map<ModelType, Processor>
-    private var chunkProgressTotal: Int = 0
-    private var chunkProgressCompleted: Int = 0
-    private var chunkProgressParallelWorkers: Int = 1
-    private var currentProgressMessage: String = "Processing..."
-    private val stopHandler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper()) { message ->
+        when (message.what) {
+            START -> start(message)
+            CANCEL -> suicide()
+        }
+        true
+    }
+    private val inbox = Messenger(main)
+    private lateinit var litert: LiteRtProcessor
+    private val oidn = OIDNProcessor()
+    private var onnx: OnnxRunner? = null
 
     @Volatile
-    private var cancelBroadcastSent = false
-    private val autoStopRunnable = Runnable {
-        if (currentJob?.isActive == true) {
-            Log.d("ProcessingService", "Stop skipped: job still active")
-            return@Runnable
-        }
-        Log.d("ProcessingService", "Stopping service after idle period")
-        cleanup("autoStop")
+    private var client: Messenger? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        startForegroundCompat()
+        litert = LiteRtProcessor(this)
+        onnx = loadOnnx()
     }
 
-    private fun startForegroundCompat(message: String) {
-        val notification = NotificationService.build(this, message)
+    override fun onBind(intent: Intent?): IBinder = inbox.binder
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) {
+            reply(CANCELLED); main.postDelayed(::suicide, 300)
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int) {
+        reply(FAILED, "timeout"); stopSelf()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) = onTimeout(startId)
+    override fun onDestroy() = suicide()
+
+    private fun start(message: Message) {
+        client = message.replyTo
+        val data = (message.data ?: Bundle()).apply {
+            classLoader = ProcessingParams::class.java.classLoader
+        }
+        val params = BundleCompat.getParcelable(data, KEY_PARAMS, ProcessingParams::class.java)
+        val input = data.getString(KEY_IN)
+        val output = data.getString(KEY_OUT)
+        if (params == null || input == null || output == null) {
+            reply(FAILED, "Invalid start message"); return
+        }
+        worker.execute { runJob(File(input), File(output), params) }
+    }
+
+    private fun runJob(input: File, output: File, params: ProcessingParams) {
+        try {
+            val result = when (params) {
+                is ProcessingParams.ONNX -> onnx?.run(input, params, ::progress, ::merging)
+                    ?: throw IllegalStateException("ONNX support is not available in this build")
+
+                is ProcessingParams.LiteRT -> litert.run(input, params, ::progress, ::merging)
+                is ProcessingParams.OIDN -> oidn.run(input, params)
+            }
+            try {
+                output.outputStream().use { result.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                result.recycleIfNeeded()
+            }
+            reply(DONE)
+        } catch (e: Exception) {
+            reply(FAILED, e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName)
+        }
+    }
+
+    private fun loadOnnx(): OnnxRunner? {
+        if (!BuildConfig.ONNX_ENABLED) return null
+        return try {
+            Class.forName("com.je.dejpeg.processing.onnx.OnnxProcessorAdapter")
+                .getDeclaredConstructor(Context::class.java)
+                .newInstance(this) as OnnxRunner
+        } catch (e: Exception) {
+            Log.e("ProcessingService", "ONNX support is enabled but failed to load", e)
+            null
+        }
+    }
+
+    private fun progress(done: Int, total: Int) {
+        reply(PROGRESS, done, total)
+        NotificationService.update(this, done, total)
+    }
+
+    private fun merging() {
+        reply(MERGING); NotificationService.update(this, 0, 0, R.string.merging)
+    }
+
+    private fun reply(what: Int, arg1: Int = 0, arg2: Int = 0) =
+        send(Message.obtain(null, what, arg1, arg2))
+
+    private fun reply(what: Int, message: String) = send(
+        Message.obtain(null, what).apply { data = Bundle().apply { putString(KEY_MSG, message) } })
+
+    private fun send(message: Message) = runCatching { client?.send(message) }
+
+    private fun startForegroundCompat() {
+        val notification = NotificationService.build(this)
         try {
             when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> startForegroundMediaProcessing(
-                    notification
-                )
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ->
+                    startForegroundMediaProcessing(notification)
 
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> startForeground(
                     NotificationService.NOTIFICATION_ID,
@@ -125,725 +165,16 @@ class ProcessingService : Service() {
                 else -> startForeground(NotificationService.NOTIFICATION_ID, notification)
             }
         } catch (e: Exception) {
-            Log.e("ProcessingService", "Failed to start foreground service: ${e.message}", e)
+            Log.e("ProcessingService", "Failed to start foreground service", e)
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun startForegroundMediaProcessing(notification: Notification) {
-        startForeground(
-            NotificationService.NOTIFICATION_ID,
-            notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-        )
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        NotificationService.checkChannel(this)
-        startForegroundCompat("Initializing...")
-        broadcastPid()
-        modelManager = ModelManager.create(applicationContext)
-        processors = buildProcessors(applicationContext, modelManager!!)
-    }
-
-    private fun broadcastPid() {
-        val pid = Process.myPid()
-        Intent(PID_ACTION).apply {
-            setPackage(packageName)
-            putExtra(PID_EXTRA_VALUE, pid)
-        }.also { sendBroadcast(it) }
-        Log.d("ProcessingService", "Service PID: $pid")
-    }
-
-    private fun buildProcessors(
-        context: Context, modelManager: ModelManager
-    ): Map<ModelType, Processor> {
-        val map = mutableMapOf(
-            ModelType.ONNX to ImageProcessor(context, modelManager),
-            ModelType.OIDN to OIDNProcessor(context),
-        )
-        if (BuildConfig.LITERT_ENABLED) {
-            map[ModelType.LITERT] = Class.forName("com.je.dejpeg.processing.litert.ImageProcessor")
-                .getDeclaredConstructor(Context::class.java, ModelManager::class.java)
-                .newInstance(context, modelManager) as Processor
-        }
-        return map
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val action = intent?.action
-        if (action == ACTION_UI_APPLIED) {
-            onUiApplied(intent.getBooleanExtra(EXTRA_UI_VISIBLE, false))
-            return START_NOT_STICKY
-        }
-        startForegroundCompat(getString(R.string.processing))
-        if (intent == null) return START_NOT_STICKY
-        Log.d("ProcessingService", "onStartCommand action=$action")
-        when (action) {
-            ACTION_PROCESS -> {
-                stopHandler.removeCallbacks(autoStopRunnable)
-                val uriString = intent.getStringExtra(EXTRA_URI)
-                val filename = intent.getStringExtra(EXTRA_FILENAME) ?: "processed.png"
-                val imageId = intent.getStringExtra(EXTRA_IMAGE_ID)
-                val modelName = intent.getStringExtra(EXTRA_MODEL_NAME)
-                val processingMode =
-                    ModelType.fromString(intent.getStringExtra(EXTRA_PROCESSING_MODE))
-                if (currentJob?.isActive == true) {
-                    broadcast(
-                        ERROR_ACTION, ERROR_EXTRA_MESSAGE to "Already processing", imageId = imageId
-                    )
-                    return START_NOT_STICKY
-                }
-                currentImageId = imageId
-                if (uriString == null) {
-                    broadcast(ERROR_ACTION, ERROR_EXTRA_MESSAGE to "Missing uri", imageId = imageId)
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
-                Log.d("ProcessingService", "Processing $filename (mode: ${processingMode.name})")
-
-                modelName?.let { name ->
-                    val modelType = ModelType.fromFilename(name)
-                    modelType?.let { type ->
-                        val currentModel = modelManager?.getCurrentModelName(type)
-                        if (currentModel != name) {
-                            modelManager?.setActiveModel(name)
-                        }
-                    }
-                }
-
-                val params = when (processingMode) {
-                    ModelType.ONNX -> ProcessingParams.ONNX(
-                        modelName = modelName,
-                        strength = intent.getFloatExtra(EXTRA_STRENGTH, 50f),
-                        chunkSize = intent.getIntExtra(
-                            EXTRA_CHUNK_SIZE, AppPreferences.DEFAULT_CHUNK_SIZE
-                        ),
-                        overlapSize = intent.getIntExtra(
-                            EXTRA_OVERLAP_SIZE, AppPreferences.DEFAULT_OVERLAP_SIZE
-                        ),
-                        onnxDeviceThreads = intent.getIntExtra(
-                            EXTRA_ONNX_DEVICE_THREADS, AppPreferences.DEFAULT_ONNX_DEVICE_THREADS
-                        ),
-                    )
-
-                    ModelType.LITERT -> ProcessingParams.LiteRT(
-                        modelName = modelName,
-                        strength = intent.getFloatExtra(EXTRA_STRENGTH, 50f),
-                        overlapSize = intent.getIntExtra(
-                            EXTRA_OVERLAP_SIZE, AppPreferences.DEFAULT_OVERLAP_SIZE
-                        ),
-                        useGpu = intent.getBooleanExtra(EXTRA_USE_GPU, true),
-                    )
-
-                    ModelType.OIDN -> ProcessingParams.OIDN(
-                        weightsPath = intent.getStringExtra(EXTRA_OIDN_WEIGHTS_PATH),
-                        hdr = intent.getBooleanExtra(EXTRA_OIDN_HDR, false),
-                        srgb = intent.getBooleanExtra(EXTRA_OIDN_SRGB, false),
-                        quality = intent.getIntExtra(EXTRA_OIDN_QUALITY, 0),
-                        maxMemoryMB = intent.getIntExtra(EXTRA_OIDN_MAX_MEMORY_MB, 0),
-                        numThreads = intent.getIntExtra(EXTRA_OIDN_NUM_THREADS, 0),
-                        inputScale = intent.getFloatExtra(EXTRA_OIDN_INPUT_SCALE, 0f),
-                    )
-                }
-
-                val processor = processors[processingMode] ?: run {
-                    broadcast(
-                        ERROR_ACTION, ERROR_EXTRA_MESSAGE to "Unsupported mode", imageId = imageId
-                    )
-                    return START_NOT_STICKY
-                }
-
-                chunkProgressCompleted = 0
-                chunkProgressTotal = 0
-                chunkProgressParallelWorkers = 1
-                currentProgressMessage = getString(R.string.status_preparing)
-                notifyProgressChange()
-                broadcast(
-                    PROGRESS_ACTION,
-                    PROGRESS_EXTRA_MESSAGE to currentProgressMessage,
-                    imageId = imageId
-                )
-                cancelBroadcastSent = false
-                currentJob = serviceScope.launch {
-                    try {
-                        val unprocessedFile =
-                            if (!imageId.isNullOrEmpty()) CacheManager.getUnprocessedImage(
-                                applicationContext, imageId
-                            ) else null
-                        if (unprocessedFile == null || !unprocessedFile.exists()) {
-                            throw Exception("Cached unprocessed image not found for imageId: $imageId")
-                        }
-                        Log.d(
-                            "ProcessingService",
-                            "Loading cached unprocessed file: ${unprocessedFile.name}"
-                        )
-                        val bitmap =
-                            ImageLoadingHelper.loadBitmap(ImageSource.FromFile(unprocessedFile))
-                                ?: throw Exception("Failed to decode bitmap")
-
-                        val callback = object : Processor.OnnxProcessCallback {
-                            override fun onComplete(result: Bitmap) {
-                                if (cancelBroadcastSent) {
-                                    scheduleAutoStop()
-                                    return
-                                }
-                                val safeName =
-                                    if (!imageId.isNullOrEmpty()) imageId else filename
-                                val outFile = File(cacheDir, "${safeName}_processed.png")
-                                try {
-                                    // Kept for RecoveryDialog, sharing and "import output".
-                                    FileOutputStream(outFile).use {
-                                        result.compress(Bitmap.CompressFormat.PNG, 100, it)
-                                    }
-                                } catch (e: Exception) {
-                                    if (!cancelBroadcastSent) {
-                                        broadcast(
-                                            ERROR_ACTION,
-                                            ERROR_EXTRA_MESSAGE to "Save error: ${e.message}",
-                                            imageId = imageId
-                                        )
-                                    }
-                                    scheduleAutoStop()
-                                    return
-                                }
-                                broadcast(
-                                    COMPLETE_ACTION,
-                                    COMPLETE_EXTRA_PATH to outFile.absolutePath,
-                                    imageId = imageId
-                                )
-                                scheduleAutoStop()
-                            }
-
-                            override fun onError(error: String) {
-                                if (!cancelBroadcastSent) {
-                                    broadcast(
-                                        ERROR_ACTION,
-                                        ERROR_EXTRA_MESSAGE to error,
-                                        imageId = imageId
-                                    )
-                                }
-                                scheduleAutoStop()
-                            }
-
-                            override fun onProgress(message: String) {
-                                currentProgressMessage = message
-                                chunkProgressTotal = 0
-                                chunkProgressCompleted = 0
-                                broadcast(
-                                    PROGRESS_ACTION,
-                                    PROGRESS_EXTRA_MESSAGE to message,
-                                    imageId = imageId
-                                )
-                                notifyProgressChange()
-                            }
-
-                            override fun onChunkProgress(
-                                currentChunkIndex: Int, totalChunks: Int, parallelWorkers: Int
-                            ) {
-                                chunkProgressCompleted = currentChunkIndex
-                                chunkProgressTotal = totalChunks
-                                chunkProgressParallelWorkers = parallelWorkers
-                                currentProgressMessage = formatChunkProgressMessage(
-                                    completedChunks = currentChunkIndex,
-                                    totalChunks = totalChunks,
-                                    parallelWorkers = parallelWorkers
-                                )
-                                broadcast(
-                                    PROGRESS_ACTION,
-                                    PROGRESS_EXTRA_MESSAGE to currentProgressMessage,
-                                    PROGRESS_EXTRA_COMPLETED_CHUNKS to currentChunkIndex,
-                                    PROGRESS_EXTRA_TOTAL_CHUNKS to totalChunks,
-                                    PROGRESS_EXTRA_PARALLEL_CHUNKS to parallelWorkers,
-                                    imageId = imageId
-                                )
-                                notifyProgressChange()
-                            }
-                        }
-                        processor.processImage(bitmap, params, callback)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        broadcast(
-                            ERROR_ACTION, ERROR_EXTRA_MESSAGE to "${e.message}", imageId = imageId
-                        )
-                        Log.d("ProcessingService", "exception: ${e.message}")
-                        scheduleAutoStop()
-                    } finally {
-                        currentJob = null
-                    }
-                }
-            }
-
-            ACTION_CANCEL -> {
-                val id = intent.getStringExtra(EXTRA_IMAGE_ID) ?: currentImageId
-                NotificationService.show(this, getString(R.string.status_canceling))
-                processors.values.forEach { processor ->
-                    runCatching { processor.cancelProcessing() }
-                }
-                cancelBroadcastSent = true
-                broadcast(
-                    ERROR_ACTION, ERROR_EXTRA_MESSAGE to "Cancelled", imageId = id
-                )
-                runCatching { currentJob?.cancel() }
-                currentJob = null
-                currentImageId = null
-                scheduleAutoStop()
-            }
-        }
-        return START_NOT_STICKY
-    }
-
-    private fun scheduleAutoStop() {
-        stopHandler.postDelayed(autoStopRunnable, 3000)
-    }
-
-    /**
-     * The app process just flipped the card to Complete, so the service no longer gets to decide
-     * when processing is over - it only has to decide what the notification should say.
-     *
-     * [uiVisible] is the part that matters: if someone is looking at the app, the card is the
-     * signal and the foreground notification can go. If they are not, the notification is the
-     * only way they will learn it finished, so show it and leave it up.
-     */
-    private fun onUiApplied(uiVisible: Boolean) {
-        if (uiVisible) {
-            cleanup("uiApplied")
-            return
-        }
-        NotificationService.show(this, getString(R.string.processing_complete_notification))
-        stopHandler.removeCallbacks(autoStopRunnable)
-        stopHandler.postDelayed(autoStopRunnable, COMPLETION_NOTICE_MS)
-    }
-
-    override fun onTimeout(startId: Int) {
-        Log.w("ProcessingService", "Foreground service timeout reached, stopping")
-        val id = currentImageId
-        if (currentJob?.isActive == true) {
-            cancelBroadcastSent = true
-            broadcast(ERROR_ACTION, ERROR_EXTRA_MESSAGE to "Cancelled", imageId = id)
-        }
-        cancelAndCleanupResources()
-        cleanup("onTimeout")
-    }
-
-    override fun onTimeout(startId: Int, fgsType: Int) {
-        onTimeout(startId)
-    }
-
-    private fun formatChunkProgressMessage(
-        completedChunks: Int, totalChunks: Int, parallelWorkers: Int
-    ): String {
-        if (totalChunks <= 1) return getString(R.string.processing)
-        val remaining = totalChunks - completedChunks
-        if (remaining <= 0) return getString(R.string.processing)
-        if (parallelWorkers > 1) {
-            val rangeStart = completedChunks + 1
-            val activeWorkers = minOf(parallelWorkers, remaining)
-            val rangeEnd = completedChunks + activeWorkers
-            return resources.getQuantityString(
-                R.plurals.processing_chunk_range_of_y_threads,
-                activeWorkers,
-                rangeStart,
-                rangeEnd,
-                totalChunks,
-                activeWorkers
-            )
-        }
-        val displayChunk = (completedChunks + 1).coerceAtMost(totalChunks)
-        return getString(R.string.processing_chunk_x_of_y, displayChunk, totalChunks)
-    }
-
-    private fun notifyProgressChange() {
-        val determinateChunks = chunkProgressTotal > 1
-        NotificationService.showProgress(
-            context = this,
-            message = currentProgressMessage,
-            imageId = currentImageId,
-            currentChunkIndex = if (determinateChunks) chunkProgressCompleted else null,
-            totalChunks = if (determinateChunks) chunkProgressTotal else null,
-            parallelWorkers = if (determinateChunks) chunkProgressParallelWorkers else null,
-            cancellable = true
-        )
-    }
-
-    private fun broadcast(
-        action: String, vararg extras: Pair<String, Any>, imageId: String? = currentImageId
-    ) {
-        sendBroadcast(Intent(action).apply {
-            setPackage(packageName)
-            imageId?.let { putExtra(EXTRA_IMAGE_ID, it) }
-            extras.forEach { (key, value) ->
-                when (value) {
-                    is Int -> putExtra(key, value)
-                    is Long -> putExtra(key, value)
-                    is Boolean -> putExtra(key, value)
-                    else -> putExtra(key, value.toString())
-                }
-            }
-        })
-    }
-
-    private fun cleanup(source: String = "unknown") {
-        if (currentJob?.isActive == true) {
-            Log.d("ProcessingService", "cleanup() from $source aborted: job still active")
-            return
-        }
-        Log.d("ProcessingService", "cleanup() from $source")
-        stopHandler.removeCallbacks(autoStopRunnable)
-        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        runCatching { NotificationService.cancel(this) }
-        stopSelf()
-    }
-
-    private fun cancelAndCleanupResources() {
-        runCatching {
-            processors.values.forEach { processor ->
-                processor.cancelProcessing()
-            }
-            currentJob?.cancel()
-        }
-        currentJob = null
-        currentImageId = null
-        chunkProgressCompleted = 0
-        chunkProgressTotal = 0
-        chunkProgressParallelWorkers = 1
-        CacheManager.clearChunks(applicationContext)
-        CacheManager.clearAbandonedImages(applicationContext)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        Log.d("ProcessingService", "onDestroy() - cleaning up")
-        cancelAndCleanupResources()
-        serviceScope.cancel()
-        modelManager = null
-    }
-
-    override fun onBind(intent: Intent?): IBinder {
-        broadcastPid()
-        return binder
-    }
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        Log.d("ProcessingService", "onTaskRemoved() -> cancelling")
-        cancelAndCleanupResources()
-        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        runCatching { NotificationService.cancel(this) }
-        stopSelf()
-    }
-}
-
-class ServiceCommunicationHelper(
-    private val context: Context, private val callbacks: ServiceCallbacks
-) {
-    interface ServiceCallbacks {
-        fun onPidReceived(pid: Int)
-        fun onProgress(imageId: String, message: String)
-        fun onChunkProgress(imageId: String, completedChunks: Int, totalChunks: Int)
-        fun onComplete(imageId: String, path: String)
-        fun onError(imageId: String?, message: String)
-        fun onServiceCrash(imageId: String?, intentional: Boolean)
-    }
-
-    private var startEpoch = 0
-    private var pendingStart: (() -> Unit)? = null
-    private var serviceProcessPid: Int? = null
-    private var isRegistered = false
-    private var currentProcessingImageId: String? = null
-    private var isBound = false
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var bindingEpoch = 0
-    private var crashHandled = false
-    private var intentionalKill = false
-
-    private fun dispatchServiceCrash(imageId: String?, intentional: Boolean = intentionalKill) {
-        if (crashHandled) return
-        crashHandled = true
-        intentionalKill = false
-        val pending = pendingStart
-        pendingStart = null
-        callbacks.onServiceCrash(imageId, intentional)
-        pending?.invoke()
-    }
-
-    private data class Binding(
-        val connection: ServiceConnection,
-        val deathRecipient: IBinder.DeathRecipient,
-        val binder: IBinder?
+    private fun startForegroundMediaProcessing(notification: Notification) = startForeground(
+        NotificationService.NOTIFICATION_ID,
+        notification,
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
     )
 
-    private var activeBinding: Binding? = null
-    private fun bindToService() {
-        if (isBound) return
-        val generation = ++bindingEpoch
-        crashHandled = false
-
-        var deathRecipientLinked = false
-        val deathRecipient = IBinder.DeathRecipient {
-            mainHandler.post {
-                if (generation != bindingEpoch) return@post
-                Log.e(
-                    "ServiceCommHelper",
-                    "Service process died (DeathRecipient) while processing: $currentProcessingImageId"
-                )
-                val imageId = currentProcessingImageId
-                cleanupBinding()
-                dispatchServiceCrash(imageId)
-            }
-        }
-
-        val connection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                if (generation != bindingEpoch) return
-                Log.d(
-                    "ServiceCommHelper",
-                    "Service connected [gen=$generation], registering DeathRecipient"
-                )
-                isBound = true
-                activeBinding = Binding(this, deathRecipient, binder)
-                try {
-                    binder?.linkToDeath(deathRecipient, 0)
-                    deathRecipientLinked = true
-                    Log.d("ServiceCommHelper", "DeathRecipient linked successfully")
-                } catch (e: Exception) {
-                    Log.e("ServiceCommHelper", "Failed to link DeathRecipient: ${e.message}")
-                }
-            }
-
-            override fun onServiceDisconnected(name: ComponentName?) {
-                if (generation != bindingEpoch) return
-                if (!deathRecipientLinked) {
-                    Log.w(
-                        "ServiceCommHelper",
-                        "Service disconnected before DeathRecipient linked, skipping [gen=$generation]"
-                    )
-                    cleanupBinding()
-                    return
-                }
-                Log.w("ServiceCommHelper", "Service disconnected unexpectedly [gen=$generation]")
-                val imageId = currentProcessingImageId
-                cleanupBinding()
-                dispatchServiceCrash(imageId)
-            }
-        }
-
-        try {
-            val intent = Intent(context, ProcessingService::class.java)
-            context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
-            Log.d("ServiceCommHelper", "Binding to service... [gen=$generation]")
-        } catch (e: Exception) {
-            Log.e("ServiceCommHelper", "Failed to bind to service: ${e.message}")
-        }
-    }
-
-    private fun unbindFromService() {
-        if (!isBound) return
-        bindingEpoch++
-        val binding = activeBinding
-        if (binding == null) {
-            cleanupBinding()
-            return
-        }
-        try {
-            binding.binder?.unlinkToDeath(binding.deathRecipient, 0)
-        } catch (_: Exception) {
-        }
-        try {
-            context.unbindService(binding.connection)
-            Log.d("ServiceCommHelper", "Unbound from service")
-        } catch (_: Exception) {
-        }
-        cleanupBinding()
-    }
-
-    private fun cleanupBinding() {
-        activeBinding = null
-        isBound = false
-        currentProcessingImageId = null
-        serviceProcessPid = null
-        intentionalKill = false
-    }
-
-    private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(ctx: Context?, intent: Intent?) {
-            val action = intent?.action ?: return
-            val imageId = intent.getStringExtra(ProcessingService.EXTRA_IMAGE_ID)
-            when (action) {
-                ProcessingService.PID_ACTION -> {
-                    intent.getIntExtra(ProcessingService.PID_EXTRA_VALUE, -1).takeIf { it != -1 }
-                        ?.let { pid ->
-                            serviceProcessPid = pid
-                            callbacks.onPidReceived(pid)
-                        }
-                }
-
-                ProcessingService.PROGRESS_ACTION -> {
-                    intent.getStringExtra(ProcessingService.PROGRESS_EXTRA_MESSAGE)
-                        ?.let { message -> imageId?.let { callbacks.onProgress(it, message) } }
-                    val completed =
-                        intent.getIntExtra(ProcessingService.PROGRESS_EXTRA_COMPLETED_CHUNKS, -1)
-                    val total =
-                        intent.getIntExtra(ProcessingService.PROGRESS_EXTRA_TOTAL_CHUNKS, -1)
-                    if (completed >= 0 && total > 0 && imageId != null) {
-                        callbacks.onChunkProgress(imageId, completed, total)
-                    }
-                }
-
-                ProcessingService.COMPLETE_ACTION -> {
-                    val path = intent.getStringExtra(ProcessingService.COMPLETE_EXTRA_PATH)
-                    if (path != null && !imageId.isNullOrEmpty()) {
-                        // Hand off before tearing the binding down: unbinding is main-thread
-                        // work and must not sit between the result and the UI that shows it.
-                        callbacks.onComplete(imageId, path)
-                    }
-                    unbindFromService()
-                }
-
-                ProcessingService.ERROR_ACTION -> {
-                    unbindFromService()
-                    val message =
-                        intent.getStringExtra(ProcessingService.ERROR_EXTRA_MESSAGE) ?: "Error"
-                    callbacks.onError(imageId, message)
-                }
-            }
-        }
-    }
-
-    fun register() {
-        if (isRegistered) return
-        try {
-            val filter = IntentFilter().apply {
-                addAction(ProcessingService.PID_ACTION)
-                addAction(ProcessingService.PROGRESS_ACTION)
-                addAction(ProcessingService.COMPLETE_ACTION)
-                addAction(ProcessingService.ERROR_ACTION)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                ContextCompat.registerReceiver(
-                    context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
-                )
-            }
-            isRegistered = true
-            Log.d("ServiceCommHelper", "Receiver registered successfully")
-        } catch (e: Exception) {
-            Log.e("ServiceCommHelper", "Failed to register receiver: ${e.message}")
-        }
-    }
-
-    fun unregister() {
-        if (!isRegistered) return
-        unbindFromService()
-        try {
-            context.unregisterReceiver(receiver)
-            Log.d("ServiceCommHelper", "Receiver unregistered successfully")
-        } catch (e: Exception) {
-            Log.e("ServiceCommHelper", "Failed to unregister receiver: ${e.message}")
-        }
-        isRegistered = false
-    }
-
-    fun startProcessing(
-        imageId: String,
-        uriString: String,
-        filename: String,
-        strength: Float,
-        chunkSize: Int,
-        overlapSize: Int,
-        onnxDeviceThreads: Int,
-        modelName: String?,
-        processingMode: String = "ONNX",
-        oidnWeightsPath: String? = null,
-        oidnHdr: Boolean = false,
-        oidnSrgb: Boolean = false,
-        oidnQuality: Int = 0,
-        oidnMaxMemoryMB: Int = 0,
-        oidnNumThreads: Int = 0,
-        oidnInputScale: Float = 0f,
-        useGpu: Boolean = true
-    ) {
-        val epoch = startEpoch
-        currentProcessingImageId = imageId
-        val doStart = {
-            if (epoch == startEpoch) {
-                bindToService()
-                startService(ProcessingService.ACTION_PROCESS) {
-                    putExtra(ProcessingService.EXTRA_URI, uriString)
-                    putExtra(ProcessingService.EXTRA_FILENAME, filename)
-                    putExtra(ProcessingService.EXTRA_IMAGE_ID, imageId)
-                    putExtra(ProcessingService.EXTRA_STRENGTH, strength)
-                    putExtra(ProcessingService.EXTRA_CHUNK_SIZE, chunkSize)
-                    putExtra(ProcessingService.EXTRA_OVERLAP_SIZE, overlapSize)
-                    putExtra(ProcessingService.EXTRA_ONNX_DEVICE_THREADS, onnxDeviceThreads)
-                    putExtra(ProcessingService.EXTRA_PROCESSING_MODE, processingMode)
-                    putExtra(ProcessingService.EXTRA_USE_GPU, useGpu)
-                    modelName?.let { putExtra(ProcessingService.EXTRA_MODEL_NAME, it) }
-                    oidnWeightsPath?.let { putExtra(ProcessingService.EXTRA_OIDN_WEIGHTS_PATH, it) }
-                    putExtra(ProcessingService.EXTRA_OIDN_HDR, oidnHdr)
-                    putExtra(ProcessingService.EXTRA_OIDN_SRGB, oidnSrgb)
-                    putExtra(ProcessingService.EXTRA_OIDN_QUALITY, oidnQuality)
-                    putExtra(ProcessingService.EXTRA_OIDN_MAX_MEMORY_MB, oidnMaxMemoryMB)
-                    putExtra(ProcessingService.EXTRA_OIDN_NUM_THREADS, oidnNumThreads)
-                    putExtra(ProcessingService.EXTRA_OIDN_INPUT_SCALE, oidnInputScale)
-                }
-            }
-        }
-        if (intentionalKill) {
-            pendingStart = doStart
-        } else {
-            doStart()
-        }
-    }
-
-    /**
-     * Tells the service that the UI now reflects the finished image, so it no longer decides on
-     * its own when processing is over. [uiVisible] says whether anyone is actually looking at
-     * it, which is what decides between the card and the notification as the completion signal.
-     */
-    fun confirmUiApplied(uiVisible: Boolean) {
-        startService(ProcessingService.ACTION_UI_APPLIED) {
-            putExtra(ProcessingService.EXTRA_UI_VISIBLE, uiVisible)
-        }
-    }
-
-    fun cancelProcessing(onCleanup: () -> Unit): Boolean {
-        val pid = serviceProcessPid
-        val imageId = currentProcessingImageId
-        intentionalKill = true
-        startEpoch++
-        unbindFromService()
-        if (pid != null && pid > 0) {
-            try {
-                Process.killProcess(pid)
-                onCleanup()
-                mainHandler.post { dispatchServiceCrash(imageId, intentional = true) }
-                return true
-            } catch (e: Exception) {
-                Log.e("ServiceCommunicationHelper", "Failed to kill service process: ${e.message}")
-            }
-        }
-        Log.w("ServiceCommunicationHelper", "No valid PID, sending cancel intent")
-        startService(ProcessingService.ACTION_CANCEL) {}
-        return false
-    }
-
-    private fun startService(action: String, configure: Intent.() -> Unit): Boolean {
-        val intent = Intent(context, ProcessingService::class.java).apply {
-            this.action = action
-            configure()
-        }
-        return try {
-            ContextCompat.startForegroundService(context, intent)
-            true
-        } catch (e: Exception) {
-            Log.e(
-                "ServiceCommunicationHelper",
-                "Failed to start service: ${e.javaClass.simpleName} - ${e.message}"
-            )
-            false
-        }
-    }
+    private fun suicide() = Process.killProcess(Process.myPid()) // lol fr
 }

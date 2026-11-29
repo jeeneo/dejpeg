@@ -14,74 +14,113 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.core.content.FileProvider
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import com.je.dejpeg.R
+import com.je.dejpeg.data.ExportFormat
+import com.je.dejpeg.data.ExportOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.io.InputStream
+import java.io.OutputStream
 
 sealed interface ImageSource {
-    data class FromUri(val context: Context, val uri: Uri) : ImageSource
-    data class FromFile(val file: File) : ImageSource
+    fun open(): InputStream?
+    fun orientation(): Int
+
+    data class FromUri(val context: Context, val uri: Uri) : ImageSource {
+        override fun open(): InputStream? = try {
+            context.contentResolver.openInputStream(uri)
+        } catch (_: Exception) {
+            null
+        }
+
+        override fun orientation(): Int = open()?.use { stream ->
+            ExifOrientation.getOrientation(stream)
+        } ?: ExifOrientation.ORIENTATION_NORMAL
+    }
+
+    data class FromFile(val file: File) : ImageSource {
+        override fun open(): InputStream? = try {
+            file.inputStream()
+        } catch (_: Exception) {
+            null
+        }
+
+        override fun orientation(): Int = ExifOrientation.getOrientation(file)
+    }
+}
+
+data class Thumbnail(val bitmap: Bitmap, val sourceWidth: Int, val sourceHeight: Int)
+
+internal fun Bitmap.recycleIfNeeded() {
+    if (!isRecycled) recycle()
 }
 
 object ImageLoadingHelper {
-    fun loadBitmap(source: ImageSource): Bitmap? = when (source) {
-        is ImageSource.FromUri -> loadFromUri(source.context, source.uri)
-        is ImageSource.FromFile -> loadFromFile(source.file)
+    private const val THUMBNAIL_MAX_DIMENSION = 512
+    private const val TAG = "ImageLoadingHelper"
+    fun loadBitmap(source: ImageSource): Bitmap? {
+        val bitmap = source.decode() ?: return null
+        return ExifOrientation.applyOrientation(bitmap, source.orientation())
     }
 
-    private fun loadFromUri(context: Context, uri: Uri): Bitmap? = try {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)
-        }?.let { bitmap ->
-            val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
-                ExifOrientation.getOrientation(stream)
-            } ?: ExifOrientation.ORIENTATION_NORMAL
-            ExifOrientation.applyOrientation(bitmap, orientation)
+    fun loadFullImage(context: Context, imageId: String, uri: Uri?): Bitmap? {
+        val cached = CacheManager.getUnprocessedImage(context, imageId)
+        return if (cached != null) {
+            loadBitmap(ImageSource.FromFile(cached))
+        } else {
+            uri?.let { loadBitmap(ImageSource.FromUri(context, it)) }
         }
+    }
+
+    fun loadThumbnail(
+        source: ImageSource,
+        maxDimension: Int = THUMBNAIL_MAX_DIMENSION,
+    ): Thumbnail? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        try {
+            source.open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        } catch (e: Exception) {
+            Log.d(TAG, "Thumbnail bounds decode failed", e)
+        }
+        val width = bounds.outWidth
+        val height = bounds.outHeight
+        if (width <= 0 || height <= 0) return null
+
+        val orientation = source.orientation()
+        val longest = maxOf(width, height)
+        val target = maxDimension.coerceAtLeast(1)
+        var sample = 1
+        while (longest / sample > target) sample *= 2
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = source.decode(options) ?: return null
+        val oriented = ExifOrientation.applyOrientation(decoded, orientation)
+        val transposed = ExifOrientation.isTransposed(orientation)
+        return Thumbnail(
+            bitmap = oriented,
+            sourceWidth = if (transposed) height else width,
+            sourceHeight = if (transposed) width else height,
+        )
+    }
+
+    private fun ImageSource.decode(options: BitmapFactory.Options? = null): Bitmap? = try {
+        open()?.use { BitmapFactory.decodeStream(it, null, options) }
     } catch (_: Exception) {
         null
-    }
-
-    private fun loadFromFile(file: File): Bitmap? = try {
-        BitmapFactory.decodeFile(file.absolutePath)?.let { bitmap ->
-            ExifOrientation.applyOrientation(bitmap, ExifOrientation.getOrientation(file))
-        }
-    } catch (_: Exception) {
-        null
-    }
-
-    private const val THUMBNAIL_SIZE = 144
-    private fun safabs(value: Int): Int = if (value < 0) -value else value
-
-    fun generateThumbnail(bitmap: Bitmap, size: Int = THUMBNAIL_SIZE, blurRadius: Int = 5): Bitmap {
-        val cropSize = minOf(bitmap.width, bitmap.height)
-        val x = (bitmap.width - cropSize) / 2
-        val y = (bitmap.height - cropSize) / 2
-        val croppedBitmap =
-            createBitmap(cropSize, cropSize, bitmap.config ?: Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(croppedBitmap)
-        canvas.drawBitmap(bitmap, -x.toFloat(), -y.toFloat(), null)
-        val resizedBitmap = croppedBitmap.scale(size, size)
-        croppedBitmap.recycle()
-        return if (blurRadius > 0) fastblur(resizedBitmap, 1f, blurRadius)
-            ?: resizedBitmap else resizedBitmap
     }
 
     fun getFileNameFromUri(context: Context, uri: Uri): String {
@@ -103,148 +142,12 @@ object ImageLoadingHelper {
         }
     }
 
-    // Source - https://stackoverflow.com/a/10028267
-    // Posted by Yahel, modified by community. See post 'Timeline' for change history
-    // Retrieved 2026-01-14, License - CC BY-SA 4.0
-
-    /**
-     * Stack Blur v1.0 from
-     * http://www.quasimondo.com/StackBlurForCanvas/StackBlurDemo.html
-     * Java Author: Mario Klingemann <mario at quasimondo.com>
-     * http://incubator.quasimondo.com
-     *
-     * created Feburary 29, 2004
-     * Android port : Yahel Bouaziz <yahel at kayenko.com>
-     * http://www.kayenko.com
-     * ported april 5th, 2012
-     *
-     * This is a compromise between Gaussian Blur and Box blur
-     * It creates much better looking blurs than Box Blur, but is
-     * 7x faster than my Gaussian Blur implementation.
-     *
-     * I called it Stack Blur because this describes best how this
-     * filter works internally: it creates a kind of moving stack
-     * of colors whilst scanning through the image. Thereby it
-     * just has to add one new block of color to the right side
-     * of the stack and remove the leftmost color. The remaining
-     * colors on the topmost layer of the stack are either added on
-     * or reduced by one, depending on if they are on the right or
-     * on the left side of the stack.
-     *
-     * If you are using this algorithm in your code please add
-     * the following line:
-     * Stack Blur Algorithm by Mario Klingemann <mario@quasimondo.com>
-     */
-    fun fastblur(sentBitmap: Bitmap, scale: Float, radius: Int): Bitmap? {
-        if (radius < 1) return null
-        val bmp = sentBitmap.scale(
-            (sentBitmap.width * scale).toInt(), (sentBitmap.height * scale).toInt(), false
-        )
-        val result = bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true) ?: return null
-        val w = result.width
-        val h = result.height
-        val wm = w - 1
-        val hm = h - 1
-        val wh = w * h
-        val div = radius * 2 + 1
-        val pix = IntArray(wh).also { result.getPixels(it, 0, w, 0, 0, w, h) }
-        val r = IntArray(wh)
-        val g = IntArray(wh)
-        val b = IntArray(wh)
-        val vmin = IntArray(maxOf(w, h))
-        val r1 = radius + 1
-        var divsum = ((div + 1) shr 1); divsum *= divsum
-        val dv = IntArray(256 * divsum) { it / divsum }
-        val stack = Array(div) { IntArray(3) }
-        var yi = 0
-        var yw = 0
-        for (y in 0 until h) {
-            var rsum = 0
-            var gsum = 0
-            var bsum = 0
-            var rinsum = 0
-            var ginsum = 0
-            var binsum = 0
-            var routsum = 0
-            var goutsum = 0
-            var boutsum = 0
-            for (i in -radius..radius) {
-                val p = pix[yi + minOf(wm, maxOf(i, 0))]
-                val sir = stack[i + radius]
-                sir[0] = (p shr 16) and 0xff; sir[1] = (p shr 8) and 0xff; sir[2] = p and 0xff
-                val rbs =
-                    r1 - safabs(i); rsum += sir[0] * rbs; gsum += sir[1] * rbs; bsum += sir[2] * rbs
-                if (i > 0) {
-                    rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
-                } else {
-                    routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
-                }
-            }
-            var stackpointer = radius
-            for (x in 0 until w) {
-                r[yi] = dv[rsum]; g[yi] = dv[gsum]; b[yi] = dv[bsum]
-                rsum -= routsum; gsum -= goutsum; bsum -= boutsum
-                var sir = stack[(stackpointer - radius + div) % div]
-                routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
-                if (y == 0) vmin[x] = minOf(x + r1, wm)
-                val p = pix[yw + vmin[x]]; sir[0] = (p shr 16) and 0xff; sir[1] =
-                    (p shr 8) and 0xff; sir[2] = p and 0xff
-                rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
-                rsum += rinsum; gsum += ginsum; bsum += binsum
-                stackpointer = (stackpointer + 1) % div; sir = stack[stackpointer]
-                routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
-                rinsum -= sir[0]; ginsum -= sir[1]; binsum -= sir[2]; yi++
-            }
-            yw += w
-        }
-        for (x in 0 until w) {
-            var rsum = 0
-            var gsum = 0
-            var bsum = 0
-            var rinsum = 0
-            var ginsum = 0
-            var binsum = 0
-            var routsum = 0
-            var goutsum = 0
-            var boutsum = 0
-            var yp = -radius * w
-            for (i in -radius..radius) {
-                yi = maxOf(0, yp) + x
-                val sir = stack[i + radius]
-                sir[0] = r[yi]; sir[1] = g[yi]; sir[2] = b[yi]
-                val rbs =
-                    r1 - safabs(i); rsum += r[yi] * rbs; gsum += g[yi] * rbs; bsum += b[yi] * rbs
-                if (i > 0) {
-                    rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
-                } else {
-                    routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
-                }
-                if (i < hm) yp += w
-            }
-            yi = x
-            var stackpointer = radius
-            for (y in 0 until h) {
-                // Preserve alpha channel: ( 0xff000000.toInt() )
-                pix[yi] =
-                    (pix[yi] and 0xff000000.toInt()) or (dv[rsum] shl 16) or (dv[gsum] shl 8) or dv[bsum]
-                rsum -= routsum; gsum -= goutsum; bsum -= boutsum
-                var sir = stack[(stackpointer - radius + div) % div]
-                routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
-                if (x == 0) vmin[y] = minOf(y + r1, hm) * w
-                val p = x + vmin[y]; sir[0] = r[p]; sir[1] = g[p]; sir[2] = b[p]
-                rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
-                rsum += rinsum; gsum += ginsum; bsum += binsum
-                stackpointer = (stackpointer + 1) % div; sir = stack[stackpointer]
-                routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
-                rinsum -= sir[0]; ginsum -= sir[1]; binsum -= sir[2]; yi += w
-            }
-        }
-        result.setPixels(pix, 0, w, 0, 0, w, h)
-        return result
-    }
 }
 
 object ImagePickerHelper {
+    private const val CAMERA_CAPTURE_PREFIX = "temp_camera_"
+    private const val TAG = "ImagePickerHelper"
+
     fun galleryIntent() = Intent(Intent.ACTION_PICK).apply {
         setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
@@ -261,7 +164,8 @@ object ImagePickerHelper {
     }
 
     fun cameraIntent(context: Context): Result<Pair<Intent, Uri>> = try {
-        val tempFile = File(context.cacheDir, "temp_camera_${System.currentTimeMillis()}.jpg")
+        val tempFile =
+            File(context.cacheDir, "$CAMERA_CAPTURE_PREFIX${System.currentTimeMillis()}.jpg")
         val photoUri = FileProvider.getUriForFile(
             context, "${context.packageName}.provider", tempFile
         )
@@ -271,6 +175,16 @@ object ImagePickerHelper {
         Result.success(intent to photoUri)
     } catch (e: IOException) {
         Result.failure(e)
+    }
+
+    fun adoptCameraCapture(context: Context, fileName: String?, imageId: String) {
+        if (fileName == null || !fileName.startsWith(CAMERA_CAPTURE_PREFIX)) return
+        val tempFile = File(context.cacheDir, fileName)
+        if (!tempFile.exists()) return
+        val target = File(context.cacheDir, "${imageId}_unprocessed.jpg")
+        if (tempFile.renameTo(target)) {
+            Log.d(TAG, "Renamed camera capture to ${target.name}")
+        }
     }
 }
 
@@ -297,22 +211,26 @@ object ImageActions {
         }
     }
 
-    fun checkFileExists(context: Context, filename: String): Boolean {
-        val fileNameRaw = filename.takeIf { it.isNotBlank() } ?: return false
-        val fileName = fileNameRaw.substringBeforeLast('.', fileNameRaw)
-        val finalName = "$fileName.png"
-        return findExistingImageIds(context, finalName).isNotEmpty()
-    }
+    private fun finalName(filename: String?, options: ExportOptions): String =
+        "${sanitizeFilename(withoutImageExtension(filename.orEmpty()))}.${options.format.extension}"
 
-    suspend fun saveImageAwait(
+    fun checkFileExists(
         context: Context,
-        bitmap: Bitmap,
+        filename: String,
+        options: ExportOptions = ExportOptions(),
+    ): Boolean = filename.isNotBlank() && findExistingImageIds(
+        context, finalName(filename, options)
+    ).isNotEmpty()
+
+    suspend fun saveImage(
+        context: Context,
         filename: String? = null,
         overwrite: Boolean = false,
-        imageId: String? = null,
+        options: ExportOptions = ExportOptions(),
+        write: (OutputStream) -> Unit,
     ): Result<Unit> = try {
         withContext(Dispatchers.IO) {
-            saveImageBlocking(context, bitmap, filename, overwrite, imageId)
+            saveImageBlocking(context, filename, overwrite, options, write)
         }
         Result.success(Unit)
     } catch (e: CancellationException) {
@@ -323,29 +241,83 @@ object ImageActions {
         Result.failure(
             SaveImageException(
                 context.getString(
-                    R.string.error_saving_image,
-                    e.message
+                    R.string.error_saving_image, e.message
                 )
             )
         )
+    }
+
+    suspend fun saveImage(
+        context: Context,
+        bitmap: Bitmap,
+        filename: String? = null,
+        overwrite: Boolean = false,
+        options: ExportOptions = ExportOptions(),
+    ): Result<Unit> = saveImage(context, filename, overwrite, options) { output ->
+        encode(bitmap, options, output)
+    }
+
+    suspend fun saveImage(
+        context: Context,
+        file: File,
+        filename: String? = null,
+        overwrite: Boolean = false,
+        options: ExportOptions = ExportOptions(),
+    ): Result<Unit> = saveImage(context, filename, overwrite, options) { output ->
+        writeImage(file, options, output)
+    }
+
+    suspend fun saveToUri(
+        context: Context,
+        file: File,
+        uri: Uri,
+        options: ExportOptions = ExportOptions(),
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                writeImage(file, options, output)
+            } ?: throw IOException("Failed to open output stream")
+        }
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private fun writeImage(source: File, options: ExportOptions, output: OutputStream) {
+        if (options.format == ExportFormat.PNG) {
+            // skip re-encode
+            source.inputStream().use { it.copyTo(output) }
+            return
+        }
+        val bitmap = BitmapFactory.decodeFile(source.absolutePath)
+            ?: throw IOException("Failed to decode ${source.name}")
+        try {
+            encode(bitmap, options, output)
+        } finally {
+            bitmap.recycleIfNeeded()
+        }
+    }
+
+    private fun encode(bitmap: Bitmap, options: ExportOptions, output: OutputStream) {
+        val format = options.format
+        val quality = options.effectiveQuality
+        if (!bitmap.compress(format.compressFormat(quality), quality, output)) {
+            throw IOException("Failed to encode as ${format.label}")
+        }
     }
 
     private class SaveImageException(message: String) : Exception(message)
 
     private fun saveImageBlocking(
         context: Context,
-        bitmap: Bitmap,
         filename: String?,
         overwrite: Boolean,
-        imageId: String?,
+        options: ExportOptions,
+        write: (OutputStream) -> Unit,
     ) {
-        val fileNameRaw = filename?.takeIf { it.isNotBlank() } ?: "DeJPEG_${
-            SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(
-                Date()
-            )
-        }"
-        val fileName = fileNameRaw.substringBeforeLast('.', fileNameRaw)
-        val finalName = "$fileName.png"
+        val finalName = finalName(filename, options)
         val existingIds = findExistingImageIds(context, finalName)
         if (existingIds.isNotEmpty() && !overwrite) {
             throw SaveImageException(context.getString(R.string.already_exists))
@@ -362,7 +334,7 @@ object ImageActions {
 
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, finalName)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.MIME_TYPE, options.format.mime)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES)
                 put(MediaStore.Images.Media.IS_PENDING, 1)
@@ -373,8 +345,7 @@ object ImageActions {
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
         ) ?: throw IOException("Failed to create MediaStore entry")
 
-        context.contentResolver.openOutputStream(uri)
-            ?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        context.contentResolver.openOutputStream(uri)?.use(write)
             ?: throw IOException("Failed to open output stream")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             values.clear()
@@ -386,46 +357,68 @@ object ImageActions {
             MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
         }
 
-        if (imageId != null) {
-            CacheManager.deleteRecoveryPair(
-                context, imageId, deleteProcessed = true, deleteUnprocessed = false
+    }
+
+    suspend fun shareImage(
+        context: Context,
+        file: File,
+        options: ExportOptions = ExportOptions(),
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val contentUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.provider",
+                stageForSharing(context, file, options),
+            )
+            withContext(Dispatchers.Main) {
+                context.startActivity(
+                    Intent.createChooser(
+                        shareIntent(contentUri, options.format.mime),
+                        context.getString(R.string.share_image),
+                    )
+                )
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(
+                Exception(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.error_sharing_image_generic),
+                    e,
+                )
             )
         }
     }
 
-    suspend fun shareImageAwait(context: Context, bitmap: Bitmap): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
-                val cachePath = File(context.cacheDir, "shared_image.png")
-                if (cachePath.exists()) cachePath.delete()
-                FileOutputStream(cachePath).use {
-                    bitmap.compress(
-                        Bitmap.CompressFormat.PNG, 100, it
-                    )
-                }
-                val contentUri = FileProvider.getUriForFile(
-                    context, "${context.packageName}.provider", cachePath
-                )
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, contentUri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    clipData = ClipData.newRawUri(null, contentUri)
-                }
-                withContext(Dispatchers.Main) {
-                    context.startActivity(
-                        Intent.createChooser(
-                            shareIntent, context.getString(R.string.share_image)
-                        )
-                    )
-                }
-                Result.success(Unit)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(
-                    Exception(context.getString(R.string.error_sharing_image, e.message), e)
-                )
-            }
+    suspend fun clipboardUri(
+        context: Context,
+        file: File,
+        options: ExportOptions = ExportOptions(),
+    ): Result<Uri> = try {
+        val uri = withContext(Dispatchers.IO) {
+            val staged = stageForSharing(context, file, options)
+            FileProvider.getUriForFile(context, "${context.packageName}.provider", staged)
+        }
+        Result.success(uri)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private fun stageForSharing(context: Context, source: File, options: ExportOptions): File {
+        val target = CacheManager.getShareFile(context, source, options.format.extension)
+        target.outputStream().use { output -> writeImage(source, options, output) }
+        return target
+    }
+
+    private fun shareIntent(contentUri: Uri, mime: String): Intent =
+        Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, contentUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri(null, contentUri)
         }
 }

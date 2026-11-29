@@ -1,4 +1,4 @@
-<img src="fastlane/assets/logo/dejpeg_logo_circle.svg" alt="A gray mountain rotated 45 degrees clockwise with a lowercase letter j rotated 90 degrees clockwise" height="72" >
+<img src="fastlane/assets/logo/dejpeg_logo_circle.svg" height="72" >
 
 <br>
 <div>
@@ -12,9 +12,11 @@
 <a href="https://codeberg.org/dryerlint/dejpeg/releases/download/latest/dejpeg-arm64-v8a.apk"><img src="fastlane/assets/codeberg-badge.png" width="180" alt="Codeberg direct apk"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.je.dejpeg%22%2C%22url%22%3A%22https%3A%2F%2Fcodeberg.org%2Fdryerlint%2Fdejpeg%22%2C%22author%22%3A%22dryerlint%22%2C%22name%22%3A%22DeJPEG%22%2C%22preferredApkIndex%22%3A0%2C%22overrideSource%22%3A%22Codeberg%22%7D"><img src="fastlane/assets/obtanium.png" width="180" alt="Obtainium config"></a>
 
-An offline compression artifact remover and denoise application for Android designed with M3E
+An offline compression artifact remover and denoise application for Android
 
-[Models list available here](models/), see [examples](examples/) for how to use them.
+*Note: ONNX models have been deprecated in v5 in favor of `.tflite` (LiteRT) models, which are smaller and faster (GPU supported). Please view the updated model list below, or read more [here](models/state.md)*
+
+[Download models](models/), see [examples](examples/) for how to use them.
 
 > [!CAUTION]
 > Running for an extended amount of time can make your device run hot, please monitor device temperature
@@ -24,19 +26,10 @@ An offline compression artifact remover and denoise application for Android desi
 Translate:
 [https://translate.codeberg.org/projects/dejpeg](https://translate.codeberg.org/projects/dejpeg)
 
-### Additional details
-
-If you'd like to use models on PCs (Linux/Mac/Windows), look at [chaiNNer](https://chainner.app/)
-(for FBCNN, install this [custom node](chainner/) and use PyTorch models from the [FBCNN repo](https://github.com/jiaxi-jiang/FBCNN)).
-
-This app will not be on the Play Store.
-
-For faster processing, the `extra` releases contain the LiteRT backend which supports [`.tflite` 1x models](https://codeberg.org/dryerlint/dejpeg/src/branch/main/models#litert)
-
 <details>
 <summary><h3>building</h3></summary>
 
-For onnx-only builds (what's on IzzyOnDroid), run `./gradlew assembleOnnxOnlyDebug`
+Standard `./gradlew assembleDebug`/`assembleRelease` (or `./gradlew assembleOnnxDebug/Release` for the ONNX runtime)
 
 To set up [Intel® Oidn Denoising](https://www.openimagedenoise.org/), see [oidn/readme.md](oidn/readme.md).
 

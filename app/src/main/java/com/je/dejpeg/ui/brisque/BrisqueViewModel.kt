@@ -14,24 +14,22 @@ import com.je.dejpeg.App
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
 import com.je.dejpeg.data.BrisqueSettings
+import com.je.dejpeg.data.SaveState
 import com.je.dejpeg.processing.BRISQUEAssessor
 import com.je.dejpeg.processing.BRISQUEDescaler
+import com.je.dejpeg.processing.BrisqueAssessment
 import com.je.dejpeg.ui.components.SnackbarController
 import com.je.dejpeg.ui.components.SnackbarDuration
 import com.je.dejpeg.ui.components.SnackbarEvents
 import com.je.dejpeg.utils.ImageActions
+import com.je.dejpeg.utils.withoutExtension
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.cancellation.CancellationException
-
-sealed class SaveState {
-    object Idle : SaveState()
-    data class Saving(val current: Int, val total: Int) : SaveState()
-    data class Error(val message: String) : SaveState()
-}
 
 data class BrisqueImageState(
     val originalBitmap: Bitmap,
@@ -64,6 +62,7 @@ class BrisqueViewModel(
     private var brisqueDescaler: BRISQUEDescaler? = null
     private var assessJob: Job? = null
     private var descaleJob: Job? = null
+    private var ownedOriginalBitmap: Bitmap? = null
     private var appPreferences: AppPreferences? = null
 
     val imageState = MutableStateFlow(BrisqueImageState(originalBitmap, filename))
@@ -85,11 +84,15 @@ class BrisqueViewModel(
         settings.value = appPreferences?.loadBrisqueSettings() ?: BrisqueSettings()
     }
 
-    private fun checkDescaleInit(context: Context): BRISQUEDescaler {
-        BRISQUEDescaler.initialize(context.applicationContext)
-        return brisqueDescaler ?: BRISQUEDescaler(brisqueAssessor).also {
-            brisqueDescaler = it
-        }
+    private fun checkDescaleInit(): BRISQUEDescaler =
+        brisqueDescaler ?: BRISQUEDescaler(brisqueAssessor).also { brisqueDescaler = it }
+
+    private fun BrisqueAssessment.errorMessage(context: Context): String? = when (this) {
+        is BrisqueAssessment.Score -> null
+        BrisqueAssessment.ModelUnavailable ->
+            context.getString(R.string.brisque_error_model_missing)
+
+        is BrisqueAssessment.Failed -> context.getString(R.string.brisque_error_processing)
     }
 
     fun assessQuality(context: Context) {
@@ -98,30 +101,25 @@ class BrisqueViewModel(
         imageState.value = state.copy(isBusy = true, assessError = null)
         assessJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                BRISQUEDescaler.initialize(context.applicationContext)
-                val descaler = checkDescaleInit(context)
+                val descaler = checkDescaleInit()
                 val bmp = state.descaledBitmap ?: state.originalBitmap
-                val score = brisqueAssessor.assessImageQualityFromBitmap(bmp)
+                val assessment = brisqueAssessor.assessImageQualityFromBitmap(bmp)
                 val sharpness = descaler.estimateSharpness(bmp)
                 withContext(Dispatchers.Main) {
                     imageState.value = imageState.value.copy(
-                        brisqueScore = if (score >= 0) score else null,
+                        brisqueScore = (assessment as? BrisqueAssessment.Score)?.value,
                         sharpnessScore = sharpness,
                         isBusy = false,
-                        assessError = if (score < 0) {
-                            when (score) {
-                                -1.0f -> "BRISQUE error: Image processing failed"
-                                -2.0f -> "BRISQUE error: Model not loaded (check brisque_model.bin in assets)"
-                                else -> "BRISQUE error (code: $score)"
-                            }
-                        } else null
+                        assessError = assessment.errorMessage(context),
                     )
                     assessJob = null
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 Log.d(TAG, "Assessment cancelled")
-                imageState.value = imageState.value.copy(isBusy = false)
-                assessJob = null
+                withContext(NonCancellable + Dispatchers.Main) {
+                    imageState.value = imageState.value.copy(isBusy = false)
+                    assessJob = null
+                }
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "BRISQUE assessment error", e)
@@ -147,8 +145,7 @@ class BrisqueViewModel(
         )
         descaleJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                BRISQUEDescaler.initialize(context)
-                val descaler = checkDescaleInit(context)
+                val descaler = checkDescaleInit()
                 val bmp = state.descaledBitmap ?: state.originalBitmap
                 val currentSettings = settings.value
                 val result = descaler.descale(
@@ -190,7 +187,7 @@ class BrisqueViewModel(
                 assessQuality(context)
             } catch (e: CancellationException) {
                 Log.d(TAG, "Descaling cancelled")
-                withContext(Dispatchers.Main) {
+                withContext(NonCancellable + Dispatchers.Main) {
                     imageState.value = imageState.value.copy(
                         isBusy = false,
                         isDescaling = false,
@@ -244,10 +241,10 @@ class BrisqueViewModel(
         val state = imageState.value
         val bmp = state.descaledBitmap ?: state.originalBitmap
         val suffix = if (state.descaledBitmap != null) "_descaled" else "_brisque"
-        val name = "${state.filename.substringBeforeLast(".")}${suffix}"
+        val name = withoutExtension(state.filename) + suffix
         saveState.value = SaveState.Saving(0, 1)
         viewModelScope.launch {
-            ImageActions.saveImageAwait(context, bmp, filename = name)
+            ImageActions.saveImage(context, bmp, filename = name)
                 .onSuccess {
                     SnackbarController.pushEvent(
                         SnackbarEvents.MessageEvent(
@@ -268,7 +265,16 @@ class BrisqueViewModel(
         saveState.value = SaveState.Idle
     }
 
+    fun replaceOriginalBitmap(bitmap: Bitmap) {
+        if (imageState.value.originalBitmap === bitmap) return
+        ownedOriginalBitmap?.recycle()
+        ownedOriginalBitmap = bitmap
+        imageState.value = imageState.value.copy(originalBitmap = bitmap)
+    }
+
     override fun onCleared() {
         imageState.value.descaledBitmap?.recycle()
+        ownedOriginalBitmap?.recycle()
+        ownedOriginalBitmap = null
     }
 }

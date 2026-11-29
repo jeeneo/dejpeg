@@ -7,10 +7,7 @@
 
 package com.je.dejpeg.utils
 
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtException
-import ai.onnxruntime.OrtLoggingLevel
-import ai.onnxruntime.OrtSession
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -24,8 +21,10 @@ import java.io.InputStream
 import java.io.OutputStream
 
 enum class ModelType(val extensions: List<String>, val enabled: Boolean = true) {
-    ONNX(listOf(".onnx", ".ort"), true), OIDN(listOf(".tza"), BuildConfig.OIDN_ENABLED), LITERT(
-        listOf(".tflite"), BuildConfig.LITERT_ENABLED
+    OIDN(listOf(".tza"), BuildConfig.OIDN_ENABLED), LITERT(listOf(".tflite")), ONNX(
+        listOf(
+            ".onnx", ".ort"
+        ), BuildConfig.ONNX_ENABLED
     );
 
     fun matches(filename: String): Boolean {
@@ -39,39 +38,36 @@ enum class ModelType(val extensions: List<String>, val enabled: Boolean = true) 
             entries.find { it.enabled && it.matches(filename) }
 
         fun fromString(value: String?): ModelType =
-            entries.find { it.enabled && it.name == value } ?: ONNX
+            entries.find { it.enabled && it.name == value } ?: LITERT
     }
 }
 
-open class ModelManager(
-    protected val context: Context
+internal fun longestModelInfoKey(keys: Collection<String>, modelName: String): String? =
+    keys.filter { modelName.contains(it, ignoreCase = true) }.maxByOrNull { it.length }
+
+class ModelManager private constructor(
+    private val context: Context
 ) {
-    private var currentSession: OrtSession? = null
-    private var ortEnv: OrtEnvironment? = null
-    protected val cachedActiveModels = mutableMapOf<ModelType, String?>()
     private val appPreferences = AppPreferences()
-    private fun getOnnxModelsDir(context: Context): File = File(context.filesDir, "models/onnx")
     private fun getTzaModelsDir(context: Context): File = File(context.filesDir, "models/tza")
     private fun getLiteRtModelsDir(context: Context): File = File(context.filesDir, "models/litert")
-    protected fun getModelsDir(type: ModelType = ModelType.ONNX): File {
+    private fun getOnnxModelsDir(context: Context): File = File(context.filesDir, "models/onnx")
+    private fun getModelsDir(type: ModelType = ModelType.LITERT): File {
         return when (type) {
-            ModelType.ONNX -> getOnnxModelsDir(context)
             ModelType.OIDN -> getTzaModelsDir(context)
             ModelType.LITERT -> getLiteRtModelsDir(context)
+            ModelType.ONNX -> getOnnxModelsDir(context)
         }
     }
 
     companion object {
-        private const val STARTER_MODELS_ASSET_DIR = "embedonnx"
-        const val STARTER_MODEL_NAME = "1x_StarSample_V2.0_Lite_NS.onnx"
+        private const val STARTER_MODELS_ASSET_DIR = "embedlitert"
+        const val STARTER_MODEL_NAME = "1x_StarSample_V2.0_Lite_NS_fp16.tflite"
         private const val GPU_DELEGATE_CACHE_DIR = "gpu_delegate_cache"
         private val MODEL_INFO_RES_IDS = mapOf(
-            // fbcnn (jpeg model)
             "fbcnn_color" to R.string.model_info_fbcnn_color,
             "fbcnn_gray" to R.string.model_info_fbcnn_gray,
             "fbcnn_gray_double" to R.string.model_info_fbcnn_gray_double,
-
-            // scunet (noise model)
             "scunet_color_real_gan" to R.string.model_info_scunet_color_real_gan,
             "scunet_color_real_psnr" to R.string.model_info_scunet_color_real_psnr,
             "scunet_color_15" to R.string.model_info_scunet_color_15,
@@ -80,80 +76,45 @@ open class ModelManager(
             "scunet_gray_15" to R.string.model_info_scunet_gray_15,
             "scunet_gray_25" to R.string.model_info_scunet_gray_25,
             "scunet_gray_50" to R.string.model_info_scunet_gray_50,
-
-            "deblurring_nafnet_2025may" to R.string.model_info_deblurring_nafnet_2025may,
-
-            // small models
-            "1x-AnimeUndeint-Compact-fp16" to R.string.model_info_1x_anime_undeint_compact,
+            "NAFNet-GoPro" to R.string.model_info_nafnet_gopro,
+            "NAFNet-SIDD" to R.string.model_info_nafnet_sidd,
+            "1x-Archivist_AntiLines" to R.string.model_info_1x_archivist_anti_lines,
+            "1x-Archivist_Medium" to R.string.model_info_1x_archivist_medium,
+            "1x-Archivist_RGB" to R.string.model_info_1x_archivist_rgb,
+            "1x-Archivist_Rough" to R.string.model_info_1x_archivist_rough,
+            "1x-Archivist_Soft" to R.string.model_info_1x_archivist_soft,
+            "1x-AnimeUndeint-Compact" to R.string.model_info_1x_anime_undeint_compact,
             "1x-BroadcastToStudio_Compact-fp16" to R.string.model_info_1x_broadcast_to_studio_compact,
+            "1x-Dotzilla-Compact" to R.string.model_info_1x_dotzilla_compact,
+            "1x-HurrDeblur-SuperUltraCompact" to R.string.model_info_1x_hurr_deblur_super_ultra_compact,
             "1x-WB-Denoise-fp16" to R.string.model_info_1x_wb_denoise,
             "1xBook-Compact-fp16" to R.string.model_info_1x_book_compact,
             "1xOverExposureCorrection_compact-fp16" to R.string.model_info_1x_over_exposure_correction_compact,
             "1x-RGB-max-Denoise-fp16" to R.string.model_info_1x_rgb_max_denoise,
             "1x-span-anime-pretrain-fp16" to R.string.model_info_1x_span_anime_pretrain,
+            "1x-SuperUltraCompact-Pretrain" to R.string.model_info_1x_super_ultra_compact_pretrain,
+            "1x-UltraCompact-Pretrain" to R.string.model_info_1x_ultra_compact_pretrain,
             "1x_StarSample_V2.0_Lite_NS" to R.string.model_info_1x_starsample,
 
             // other compression
-            "1x_JPEGDestroyerV2_96000G-fp16" to R.string.model_info_1x_jpeg_destroyer_v2_96000g,
-            "1x-NMKD-Jaywreck3-Lite-fp16" to R.string.model_info_1x_nmkd_jaywreck3_lite,
-            "1x_NMKD-h264Texturize-fp16" to R.string.model_info_1x_nmkd_h264_texturize,
-            "VHS-Sharpen-1x_46000_G-fp16" to R.string.model_info_vhs_sharpen_1x_46000_g,
-            "1x_BCGone_Smooth_110000_G-fp16" to R.string.model_info_1x_bc_gone_smooth_110000_g,
-            "1x-cinepak-fp16" to R.string.model_info_1x_cinepak,
-            "1x_BCGone-DetailedV2_40-60_115000_G-fp16" to R.string.model_info_1x_bc_gone_detailed_v2_40_60_115000_g,
-            "1x-DeBink-v4" to R.string.model_info_1x_de_bink_v4,
-            "1x-DeBink-v5" to R.string.model_info_1x_de_bink_v5,
-            "1x-DeBink-v6" to R.string.model_info_1x_de_bink_v6,
+            "1x-NMKD-Jaywreck3-Lite" to R.string.model_info_1x_nmkd_jaywreck3_lite,
 
-            // miscellaneous
-            "1x-Anti-Aliasing-fp16" to R.string.model_info_1x_anti_aliasing,
-            "1x-KDM003-scans-fp16" to R.string.model_info_1x_kdm003_scans,
-            "1x-SpongeColor-Lite-fp16" to R.string.model_info_1x_sponge_color_lite,
-            "1x_Bandage-Smooth-fp16" to R.string.model_info_1x_bandage_smooth,
-            "1x_Bendel_Halftone-fp32" to R.string.model_info_1x_bendel_halftone_fp32,
-            "1x_ColorizerV2_22000G-fp16" to R.string.model_info_1x_colorizer_v2_22000g,
-            "1x_DeEdge-fp16" to R.string.model_info_1x_de_edge,
-            "1x_DeSharpen-fp16" to R.string.model_info_1x_de_sharpen,
-            "1x_DitherDeleterV3-Smooth-fp16" to R.string.model_info_1x_dither_deleter_v3_smooth,
-            "1x_GainresV4-fp16" to R.string.model_info_1x_gainres_v4,
-            "1x-Debandurh-FS-Ultra-lite-fp16" to R.string.model_info_1x_debandurh_fs_ultra_lite,
-            "1x_NMKD-BrightenRedux_200k-fp16" to R.string.model_info_1x_nmkd_brighten_redux_200k,
-            "1x_NMKDDetoon_97500_G-fp16" to R.string.model_info_1x_nmkd_detoon_97500_g,
-            "1x_NoiseToner-Poisson-Detailed_108000_G-fp16" to R.string.model_info_1x_noise_toner_poisson_detailed_108000_g,
-            "1x_NoiseToner-Poisson-Soft_101000_G-fp16" to R.string.model_info_1x_noise_toner_poisson_soft_101000_g,
-            "1x_NoiseToner-Uniform-Detailed_100000_G-fp16" to R.string.model_info_1x_noise_toner_uniform_detailed_100000_g,
-            "1x_NoiseToner-Uniform-Soft_100000_G-fp16" to R.string.model_info_1x_noise_toner_uniform_soft_100000_g,
-            "1x_ReDetail_v2_126000_G-fp16" to R.string.model_info_1x_re_detail_v2_126000_g,
-            "1x_Repainter_20000_G-fp16" to R.string.model_info_1x_repainter_20000_g,
-            "1x_artifacts_dithering_alsa-fp16" to R.string.model_info_1x_artifacts_dithering_alsa,
-            "1x_nmkdbrighten_10000_G-fp16" to R.string.model_info_1x_nmkd_brighten_10000_g,
+            // colorization
+            "ddcolor_tiny" to R.string.model_info_ddcolor_tiny,
 
             // "special", like me
             "rmbg" to R.string.model_info_background_removal_bria_rmbg,
             "u2net" to R.string.model_info_background_removal_u2net
         )
 
-        private val MIN_SPATIAL_SIZE_BY_NAME = mapOf(
-            "nafnet" to 512
-        )
-
-        private val MIN_OVERLAP_SIZE_BY_NAME = mapOf(
-            "scunet" to 128
-        )
-
-        private val FIXED_INPUT_SIZE_BY_NAME = mapOf(
-            "rmbg" to Pair(1024, 1024), "u2net" to Pair(320, 320)
-        )
-
         private val FORCE_GRAYSCALE_BY_NAME = setOf(
-            "1xBook-Compact-fp16"
+            "1xBook-Compact"
         )
 
-        const val MODEL_PAD_FACTOR = 8
-
-        private val SEQUENTIAL_ONLY_MODELS = setOf(
-            "rmbg", "u2net"
-        )
+        fun forcesGrayscale(modelName: String?): Boolean {
+            val normalized = modelName?.lowercase() ?: return false
+            return FORCE_GRAYSCALE_BY_NAME.any { normalized.contains(it.lowercase()) }
+        }
 
         fun gpuCacheToken(modelName: String): String =
             modelName.replace("[^a-zA-Z0-9_-]".toRegex(), "_").trimEnd('_')
@@ -170,65 +131,40 @@ open class ModelManager(
         fun gpuCacheExists(context: Context, modelName: String): Boolean =
             gpuCacheFiles(context, modelName).isNotEmpty()
 
-        fun create(context: Context): ModelManager {
-            return if (BuildConfig.LITERT_ENABLED) {
-                Class.forName("com.je.dejpeg.utils.LiteRtModelManager")
-                    .getDeclaredConstructor(Context::class.java)
-                    .newInstance(context) as ModelManager
-            } else {
-                ModelManager(context)
-            }
+        @SuppressLint("StaticFieldLeak")
+        @Volatile
+        private var instance: ModelManager? = null
+
+        fun get(context: Context): ModelManager = instance ?: synchronized(this) {
+            instance ?: ModelManager(context.applicationContext).also { instance = it }
         }
     }
 
-    fun getFixedInputSize(modelName: String?): Pair<Int, Int>? {
-        val normalized = modelName?.lowercase() ?: return null
-        return FIXED_INPUT_SIZE_BY_NAME.entries.firstOrNull { normalized.contains(it.key) }?.value
+    fun getLegacyOnnxModels(): List<String> {
+        val modelsDir = getOnnxModelsDir(context)
+        if (!modelsDir.exists()) return emptyList()
+        return modelsDir.listFiles { _, name -> name.lowercase().endsWith(".onnx") }
+            ?.map { it.name }.orEmpty()
     }
 
-    fun getMinSpatialSize(modelName: String?): Int {
-        val normalized = modelName?.lowercase() ?: return 256
-        for ((pattern, size) in MIN_SPATIAL_SIZE_BY_NAME) {
-            if (normalized.contains(pattern)) return size
-        }
-        return 256
+    fun deleteLegacyOnnxModels(): Boolean {
+        val modelsDir = getOnnxModelsDir(context)
+        if (!modelsDir.exists()) return true
+        val deleted = modelsDir.deleteRecursively()
+        Log.d("ModelManager", "Deleted onnx directory: $deleted ($modelsDir)")
+        return deleted
     }
 
-    fun getMinOverlapSize(modelName: String?): Int {
-        val normalized = modelName?.lowercase() ?: return 0
-        for ((pattern, size) in MIN_OVERLAP_SIZE_BY_NAME) {
-            if (normalized.contains(pattern)) return size
-        }
-        return 0
-    }
-
-    fun forcesGrayscale(modelName: String?): Boolean {
-        val normalized = modelName?.lowercase() ?: return false
-        return FORCE_GRAYSCALE_BY_NAME.any { normalized.contains(it.lowercase()) }
-    }
-
-    fun isSequentialOnly(modelName: String?): Boolean {
-        val normalized = modelName?.lowercase() ?: return false
-        return SEQUENTIAL_ONLY_MODELS.any { normalized.contains(it) }
-    }
-
-    fun hasActiveModel(type: ModelType = ModelType.ONNX): Boolean {
+    fun hasActiveModel(type: ModelType = ModelType.LITERT): Boolean {
         val activeModel = getActiveModelName(type)
         return activeModel != null && File(getModelsDir(type), activeModel).exists()
     }
 
-    fun getActiveModelName(type: ModelType = ModelType.ONNX): String? {
-        cachedActiveModels[type]?.let { return it }
-        val name = appPreferences.loadActiveModel()
-        return name?.also {
-            val detectedType = ModelType.fromFilename(name) ?: type
-            cachedActiveModels[detectedType] = name
-        }
+    fun getActiveModelName(type: ModelType = ModelType.LITERT): String? {
+        val selection = appPreferences.loadActiveModel() ?: return null
+        if (selection.type != type) return null
+        return selection.modelName
     }
-
-    fun getCurrentModelName(type: ModelType = ModelType.ONNX): String? = cachedActiveModels[type]
-
-    fun getActiveModelName(): String? = cachedActiveModels.values.firstOrNull { it != null }
 
     fun setActiveModel(modelName: String) {
         val modelType = ModelType.fromFilename(modelName)
@@ -240,112 +176,41 @@ open class ModelManager(
             return
         }
         Log.d("ModelManager", "setActiveModel($modelType) called with: $modelName")
-        cachedActiveModels[modelType] = modelName
-        appPreferences.saveActiveModel(modelName)
+        appPreferences.saveActiveModel(modelType, modelName)
         Log.d("ModelManager", "Active $modelType model saved to SharedPreferences: $modelName")
     }
 
-    private fun clearActiveModel() {
-        cachedActiveModels.clear()
-        appPreferences.clearActiveModel()
+    private fun clearActiveModel(type: ModelType) {
+        if (appPreferences.loadActiveModel()?.type == type) appPreferences.clearActiveModel()
     }
 
-    protected fun setCurrentProcessingModel(modelName: String) {
-        appPreferences.saveCurrentProcessingModel(modelName)
-    }
-
-    fun getInstalledModels(type: ModelType = ModelType.ONNX): List<String> {
+    fun getInstalledModels(type: ModelType = ModelType.LITERT): List<String> {
         val modelsDir = getModelsDir(type)
         if (!modelsDir.exists()) return emptyList()
         return modelsDir.listFiles { _, name -> type.matches(name) }?.map { it.name } ?: emptyList()
     }
 
-    fun getActiveModelPath(type: ModelType = ModelType.OIDN): String? {
+    fun getActiveModelPath(type: ModelType = ModelType.LITERT): String? {
         val modelName = getActiveModelName(type) ?: return null
+        return getModelPath(modelName, type)
+    }
+
+    fun getModelPath(modelName: String, type: ModelType = ModelType.LITERT): String? {
         val modelFile = File(getModelsDir(type), modelName)
         return if (modelFile.exists()) modelFile.absolutePath else null
     }
 
-    fun loadModel(): OrtSession {
-        val activeModel =
-            getActiveModelName(ModelType.ONNX) ?: throw Exception("No active model set")
-        if (currentSession != null && activeModel == cachedActiveModels[ModelType.ONNX]) {
-            return currentSession!!
-        }
-        unloadModel()
-        System.runFinalization()
-        System.gc()
-        val modelFile = File(getModelsDir(ModelType.ONNX), activeModel)
-        if (!modelFile.exists()) throw Exception("Model file does not exist: ${modelFile.absolutePath}")
-        try {
-            ortEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE, "ort")
-            val opts = OrtSession.SessionOptions()
-            configureSessionOptions(opts, activeModel)
-            currentSession = ortEnv?.createSession(modelFile.absolutePath, opts)
-            cachedActiveModels[ModelType.ONNX] = activeModel
-            setCurrentProcessingModel(activeModel)
-            Log.d("ModelManager", "Successfully loaded ONNX model: $activeModel")
-            return currentSession!!
-        } catch (e: Exception) {
-            Log.e("ModelManager", "Error loading ONNX model: ${e.message}", e)
-            currentSession = null
-            throw e
+    fun deleteGpuCache(modelName: String, type: ModelType = ModelType.LITERT): Boolean {
+        if (type != ModelType.LITERT) return false
+        val files = gpuCacheFiles(context, modelName)
+        return if (files.isNotEmpty()) {
+            val result = files.all { it.delete() }
+            Log.d("ModelManager", "GPU cache deleted for $modelName: $result (${files.size} files)")
+            result
+        } else {
+            false
         }
     }
-
-    private fun configureSessionOptions(opts: OrtSession.SessionOptions, modelName: String) {
-        val processors = Runtime.getRuntime().availableProcessors()
-        try {
-            opts.setIntraOpNumThreads(if (processors <= 2) 1 else 2)
-        } catch (e: OrtException) {
-            Log.e("ModelManager", "Error setting IntraOpNumThreads: ${e.message}")
-        }
-        try {
-            opts.setInterOpNumThreads(if (processors <= 2) 1 else 2)
-        } catch (e: OrtException) {
-            Log.e("ModelManager", "Error setting InterOpNumThreads: ${e.message}")
-        }
-        try {
-            when {
-                modelName.endsWith(".ort") -> opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
-                modelName.startsWith("fbcnn_") -> opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                modelName.startsWith("scunet_") -> opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
-                modelName.contains("rmbg") -> opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
-                else -> opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            }
-        } catch (e: OrtException) {
-            Log.e("ModelManager", "Error setting OptimizationLevel: ${e.message}")
-        }
-    }
-
-    fun unloadModel() {
-        val currentModel = cachedActiveModels[ModelType.ONNX]
-        Log.d("ModelManager", "unloadModel (ONNX) called for: $currentModel")
-        val session = currentSession
-        val env = ortEnv
-        currentSession = null
-        ortEnv = null
-        try {
-            session?.close()
-        } catch (e: Exception) {
-            Log.e("ModelManager", "Error closing session: ${e.message}")
-        }
-        try {
-            env?.close()
-        } catch (e: Exception) {
-            Log.e("ModelManager", "Error closing environment: ${e.message}")
-        }
-        System.gc(); System.runFinalization(); System.gc()
-    }
-
-    open fun loadLiteRtModel(modelName: String? = null, useGpu: Boolean = true): Any =
-        throw UnsupportedOperationException("LiteRT not available in this build")
-
-    open fun unloadLiteRtModel() {
-        // no-op in ONNX-only builds
-    }
-
-    open fun deleteGpuCache(modelName: String, type: ModelType = ModelType.LITERT): Boolean = false
 
     fun importModel(
         modelUri: Uri,
@@ -376,6 +241,7 @@ open class ModelManager(
                 onError
             )
         } catch (e: Exception) {
+            Log.e("ModelManager", "Failed to import model", e)
             onError(e.message ?: "unknown error")
         }
     }
@@ -396,7 +262,7 @@ open class ModelManager(
         val path = uri.path
         if (path != null && path.contains("/")) return path.substring(path.lastIndexOf('/') + 1)
             .trim()
-        return uri.lastPathSegment?.trim() ?: "model.onnx"
+        return uri.lastPathSegment?.trim() ?: "model.tflite"
     }
 
     private fun importModelInternal(
@@ -425,6 +291,7 @@ open class ModelManager(
             onProgress(100)
             onSuccess(filename)
         } catch (e: Exception) {
+            Log.e("ModelManager", "Failed to import model into storage", e)
             onError(e.message ?: context.getString(R.string.failed_to_import_model))
         }
     }
@@ -468,15 +335,6 @@ open class ModelManager(
         }
     }
 
-    private fun activeModelFor(type: ModelType): String? {
-        val stored = appPreferences.loadActiveModel()
-        if (stored != null && type.matches(stored)) {
-            cachedActiveModels[type] = stored
-            return stored
-        }
-        return cachedActiveModels[type]?.takeIf { type.matches(it) }
-    }
-
     private fun nextInstalledModel(type: ModelType, after: String): String? {
         val installed = getInstalledModels(type).sorted()
         return installed.firstOrNull { it > after } ?: installed.firstOrNull()
@@ -488,7 +346,7 @@ open class ModelManager(
         }
 
     fun deleteModel(
-        modelName: String, type: ModelType = ModelType.ONNX, onDeleted: (String) -> Unit = {}
+        modelName: String, type: ModelType = ModelType.LITERT, onDeleted: (String) -> Unit = {}
     ): String? {
         val modelFile = File(getModelsDir(type), modelName)
         if (modelFile.exists()) {
@@ -513,19 +371,17 @@ open class ModelManager(
             }
             onDeleted(modelName)
         }
-        if (modelName != activeModelFor(type)) return null
+        if (modelName != getActiveModelName(type)) return null
         val next = nextInstalledModel(type, modelName) ?: anyInstalledModel(modelName)
         if (next != null) setActiveModel(next)
-        else clearActiveModel()
+        else clearActiveModel(type)
         return next
     }
 
     fun getModelInfo(modelName: String?): String? {
         if (modelName == null) return null
-        val match = MODEL_INFO_RES_IDS.keys.firstOrNull { key ->
-            modelName.contains(key)
-        } ?: return null
-        val resId = MODEL_INFO_RES_IDS[match] ?: return null
+        val match = longestModelInfoKey(MODEL_INFO_RES_IDS.keys, modelName) ?: return null
+        val resId = MODEL_INFO_RES_IDS.getValue(match)
         val info = context.getString(resId)
         return when {
             modelName.contains(
@@ -546,24 +402,24 @@ open class ModelManager(
                 Log.d("ModelManager", "initializeStarterModel: already extracted, skipping")
                 return emptyList()
             }
-            val modelsDir = getModelsDir(ModelType.ONNX)
+            val modelsDir = getModelsDir(ModelType.LITERT)
             Log.d(
                 "ModelManager",
                 "initializeStarterModel: modelsDir=$modelsDir, exists=${modelsDir.exists()}"
             )
             val hasModels =
-                modelsDir.exists() && modelsDir.listFiles { _, name -> ModelType.ONNX.matches(name) }
+                modelsDir.exists() && modelsDir.listFiles { _, name -> ModelType.LITERT.matches(name) }
                     ?.isNotEmpty() == true
             if (hasModels) {
                 Log.d(
                     "ModelManager",
-                    "initializeStarterModel: ONNX models already exist on disk, marking extracted"
+                    "initializeStarterModel: LiteRT models already exist on disk, marking extracted"
                 )
                 appPreferences.saveStarterModelExtracted(true)
                 return emptyList()
             }
             Log.d(
-                "ModelManager", "initializeStarterModel: no ONNX models found, extracting starter"
+                "ModelManager", "initializeStarterModel: no LiteRT models found, extracting starter"
             )
             val result = extractStarterModel()
             Log.d("ModelManager", "initializeStarterModel: extractStarterModel returned $result")
@@ -576,12 +432,11 @@ open class ModelManager(
 
     fun extractStarterModel(onError: (String) -> Unit = {}): List<String> {
         return try {
-            val modelsDir = getModelsDir(ModelType.ONNX)
+            val modelsDir = getModelsDir(ModelType.LITERT)
             Log.d("ModelManager", "extractStarterModel: targetDir=$modelsDir")
             val extracted = copyStarterModelsFromAssets(modelsDir)
             Log.d("ModelManager", "extractStarterModel: copied ${extracted.size} file(s)")
             if (extracted.isEmpty()) {
-                onError(context.getString(R.string.failed_to_extract_starter_models))
                 return emptyList()
             }
             appPreferences.saveStarterModelExtracted(true)

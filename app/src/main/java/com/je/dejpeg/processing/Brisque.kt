@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import com.je.dejpeg.R
+import com.je.dejpeg.data.AppPreferences
 import kotlinx.coroutines.yield
 import java.io.File
 import java.lang.ref.WeakReference
@@ -23,6 +24,12 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+
+sealed interface BrisqueAssessment {
+    data class Score(val value: Float) : BrisqueAssessment
+    data class Failed(val reason: String?) : BrisqueAssessment
+    data object ModelUnavailable : BrisqueAssessment
+}
 
 class BRISQUEAssessor {
     companion object {
@@ -38,29 +45,28 @@ class BRISQUEAssessor {
         }
     }
 
-    fun assessImageQualityFromBitmap(bitmap: Bitmap): Float {
-        return try {
-            val model = getModel()
-            if (model == null) {
-                Log.e(TAG, "Failed to load BRISQUE model - call initialize(context) first")
-                return -2.0f
-            }
+    fun assessImageQualityFromBitmap(bitmap: Bitmap): BrisqueAssessment = try {
+        val model = getModel()
+        if (model == null) {
+            Log.e(TAG, "Failed to load BRISQUE model - call initialize(context) first")
+            BrisqueAssessment.ModelUnavailable
+        } else {
             Log.d(TAG, "Computing BRISQUE score for bitmap (${bitmap.width}x${bitmap.height})")
             when (val result = BrisqueCore.computeScore(bitmap, model)) {
                 is BrisqueResult.Success -> {
                     Log.d(TAG, "BRISQUE score computed: ${result.score}")
-                    result.score
+                    BrisqueAssessment.Score(result.score)
                 }
 
                 is BrisqueResult.Error -> {
-                    Log.e(TAG, "BRISQUE computation error: ${result.message}")
-                    -1.0f
+                    Log.e(TAG, "BRISQUE computation error: ${result.message}", result.exception)
+                    BrisqueAssessment.Failed(result.message)
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error computing BRISQUE score: ${e.message}", e)
-            -1.0f
         }
+    } catch (e: Exception) {
+        Log.e(TAG, "Error computing BRISQUE score: ${e.message}", e)
+        BrisqueAssessment.Failed(e.message)
     }
 }
 
@@ -70,12 +76,6 @@ class BRISQUEDescaler(
 ) {
     companion object {
         private const val TAG = "BRISQUEDescaler"
-        private const val DEFAULT_COARSE_STEP = 20 // pixels step for coarse scan
-        private const val DEFAULT_FINE_STEP = 5 // pixels step for fine scan
-        private const val DEFAULT_FINE_RANGE = 30 // pixels range around coarse best
-        private const val DEFAULT_MIN_WIDTH_RATIO = 0.5f // minimum width as fraction of original
-        private const val BRISQUE_WEIGHT = 0.7f // 70% weight for BRISQUE
-        private const val SHARPNESS_WEIGHT = 0.3f // 30% weight for sharpness
         fun initialize(context: Context) {
             BRISQUEAssessor.initialize(context)
         }
@@ -113,12 +113,12 @@ class BRISQUEDescaler(
     suspend fun descale(
         context: Context,
         bitmap: Bitmap,
-        coarseStep: Int = DEFAULT_COARSE_STEP,
-        fineStep: Int = DEFAULT_FINE_STEP,
-        fineRange: Int = DEFAULT_FINE_RANGE,
-        minWidthRatio: Float = DEFAULT_MIN_WIDTH_RATIO,
-        brisqueWeight: Float = BRISQUE_WEIGHT,
-        sharpnessWeight: Float = SHARPNESS_WEIGHT,
+        coarseStep: Int = AppPreferences.DEFAULT_BRISQUE_COARSE_STEP,
+        fineStep: Int = AppPreferences.DEFAULT_BRISQUE_FINE_STEP,
+        fineRange: Int = AppPreferences.DEFAULT_BRISQUE_FINE_RANGE,
+        minWidthRatio: Float = AppPreferences.DEFAULT_BRISQUE_MIN_WIDTH_RATIO,
+        brisqueWeight: Float = AppPreferences.DEFAULT_BRISQUE_WEIGHT,
+        sharpnessWeight: Float = AppPreferences.DEFAULT_BRISQUE_SHARPNESS_WEIGHT,
         onProgress: ((ProgressUpdate) -> Unit)? = null
     ): DescaleResult {
         val origW = bitmap.width
@@ -338,16 +338,17 @@ class BRISQUEDescaler(
             val normalized = 100f * (1f - exp(-rawSharpness / 30f))
             normalized
         } catch (e: Exception) {
-            Log.e("Sharpness", e.message ?: "err")
+            Log.e("Sharpness", "Sharpness computation failed", e)
             0f
         }
     }
 
     private fun computeBRISQUE(bitmap: Bitmap): Float {
         return try {
-            brisqueAssessor.assessImageQualityFromBitmap(bitmap).takeIf { it >= 0 } ?: 100f
+            (brisqueAssessor.assessImageQualityFromBitmap(bitmap) as? BrisqueAssessment.Score)?.value
+                ?: 100f
         } catch (e: Exception) {
-            Log.e(TAG, "Error computing BRISQUE score: ${e.message}")
+            Log.e(TAG, "Error computing BRISQUE score", e)
             100f
         }
     }
@@ -693,7 +694,7 @@ object BrisqueCore {
             val scaledFeatures = scaleFeatures(features, model.rangeMin, model.rangeMax)
             BrisqueResult.Success(predictSVM(scaledFeatures, model))
         } catch (e: Exception) {
-            Log.e(TAG, "Error computing BRISQUE score: ${e.message}")
+            Log.e(TAG, "Error computing BRISQUE score", e)
             BrisqueResult.Error(e.message ?: "Unknown error", e)
         }
     }
@@ -711,29 +712,6 @@ data class BrisqueSVMModel(
     companion object {
         const val NUM_FEATURES = 36
         const val NUM_SUPPORT_VECTORS = 774
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-        other as BrisqueSVMModel
-        if (!supportVectors.contentEquals(other.supportVectors)) return false
-        if (!alphas.contentEquals(other.alphas)) return false
-        if (rho != other.rho) return false
-        if (gamma != other.gamma) return false
-        if (!rangeMin.contentEquals(other.rangeMin)) return false
-        if (!rangeMax.contentEquals(other.rangeMax)) return false
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = supportVectors.contentHashCode()
-        result = 31 * result + alphas.contentHashCode()
-        result = 31 * result + rho.hashCode()
-        result = 31 * result + gamma.hashCode()
-        result = 31 * result + rangeMin.contentHashCode()
-        result = 31 * result + rangeMax.contentHashCode()
-        return result
     }
 }
 
@@ -766,7 +744,7 @@ object BrisqueModelLoader {
                 }
                 model
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to load BRISQUE model: ${e.message}")
+                Log.e(TAG, "Failed to load BRISQUE model", e)
                 null
             }
         }
@@ -814,7 +792,7 @@ object BrisqueModelLoader {
                 rangeMax = rangeMax
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Error loading binary model: ${e.message}")
+            Log.e(TAG, "Error loading binary model", e)
             null
         }
     }
