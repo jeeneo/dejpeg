@@ -1,5 +1,3 @@
-<p>Removes compression and noise from photos</p>
-
-<p>Processed offline (no INTERNET permission) using downloadable ONNX models available <a href="https://codeberg.org/dryerlint/dejpeg/src/branch/main/models">here</a></p>
-
-<p>Models: FBCNN (compression), SCUNet (noise), RMBG & U2NETP (background removal)</p>
+<p>An offline compression artifact remover and denoise application for Android</p>
+<p><em>Note: ONNX models have been deprecated in v5 in favor of <code>.tflite</code> (LiteRT) models, which are smaller and faster (GPU supported).</em></p>
+<p><strong>Running for an extended amount of time can make your device run hot, please monitor device temperature</strong></p>
