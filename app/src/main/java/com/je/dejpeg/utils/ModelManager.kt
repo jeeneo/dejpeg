@@ -120,6 +120,8 @@ class ModelManager private constructor(
             "ddcolor"
         )
 
+        internal val MASK_MODELS = mapOf("rmbg" to 0.5f, "u2net" to 0f, "is-net" to 0f)
+
         fun forcesCpu(modelName: String?): Boolean {
             val normalized = modelName?.lowercase() ?: return false
             return FORCE_CPU_BY_NAME.any { normalized.contains(it) }

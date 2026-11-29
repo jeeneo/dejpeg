@@ -72,7 +72,11 @@ These models have more targeted usages
 
 **u2net** ([source](https://github.com/xuebinqin/u-2-net))
 
-[u2net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/u2net/u2net_int8hybrid_t320.tflite?download=true)
+[u2net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/u2net/u2net_fp16_t320.tflite?download=true)
+
+**DIS IS-Net**
+
+[IS-Net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/IS-Net/IS-Net_fp16_t1024.tflite?download=true) ([source](https://github.com/xuebinqin/DIS))
 
 ### Colorization
 

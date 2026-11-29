@@ -62,7 +62,7 @@ class LiteRtProcessor(private val context: Context) {
             Log.i(TAG, "$modelName is not GPU compatible, running on CPU")
         }
         val io = TfliteMetadataReader.read(modelPath)
-        val maskOffset = MASK_MODELS.entries
+        val maskOffset = ModelManager.MASK_MODELS.entries
             .firstOrNull { modelName.contains(it.key, ignoreCase = true) }?.value
         val forcesGrayscale = ModelManager.forcesGrayscale(modelName)
         val layout = if (io.imageOutputDims.size == 4) {
@@ -680,7 +680,6 @@ class LiteRtProcessor(private val context: Context) {
 
     private companion object {
         const val TAG = "LiteRtProcessor"
-        val MASK_MODELS = mapOf("rmbg" to 0.5f, "u2net" to 0f)
     }
 }
 
