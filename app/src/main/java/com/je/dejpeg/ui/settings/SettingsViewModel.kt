@@ -57,10 +57,6 @@ class SettingsViewModel : ViewModel() {
     private suspend fun installedModels(type: ModelType): List<String> =
         withContext(Dispatchers.IO) { modelManager?.getInstalledModels(type) ?: emptyList() }
 
-    private suspend fun activateStarterModel(name: String) {
-        setActiveModel(name)
-        importedModels.update { it + (ModelType.LITERT to installedModels(ModelType.LITERT)) }
-    }
 
     fun setActiveModel(name: String) {
         val type = ModelType.fromFilename(name) ?: return
@@ -89,9 +85,6 @@ class SettingsViewModel : ViewModel() {
         }
 
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                modelManager?.initializeStarterModel() ?: emptyList()
-            }
             val installed = ModelType.entries.associateWith { installedModels(it) }
             importedModels.value = installed
             val allModels = installed.values.flatten()
@@ -99,12 +92,6 @@ class SettingsViewModel : ViewModel() {
             val savedType = saved?.type
             val savedName = saved?.modelName?.takeIf { installed[saved.type]?.contains(it) == true }
             activeModel.value = ActiveModel(savedType, savedName)
-            if (savedName == null && allModels.isNotEmpty()) {
-                val starterName = allModels.find { it == ModelManager.STARTER_MODEL_NAME }
-                if (starterName != null) {
-                    activateStarterModel(starterName)
-                }
-            }
             if (importedModels.value.values.none { it.isNotEmpty() }) {
                 shouldShowNoModelDialog.value = true
             }

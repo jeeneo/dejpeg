@@ -131,12 +131,6 @@ class AppPreferences {
         remove(KEY_ACTIVE_MODEL)
     }
 
-    fun loadStarterModelExtracted(): Boolean =
-        prefs().getBoolean(KEY_STARTER_MODEL_EXTRACTED, false)
-
-    fun saveStarterModelExtracted(extracted: Boolean) =
-        prefs().edit { putBoolean(KEY_STARTER_MODEL_EXTRACTED, extracted) }
-
     fun loadBrisqueSettings(): BrisqueSettings {
         return BrisqueSettings(
             coarseStep = prefs().getInt(KEY_BRISQUE_COARSE_STEP, DEFAULT_BRISQUE_COARSE_STEP),
