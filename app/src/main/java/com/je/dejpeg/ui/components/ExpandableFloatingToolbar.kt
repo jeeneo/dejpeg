@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 private val FabSlotSize: Dp = 56.dp
 private val ToolbarToFabGap: Dp = 8.dp
 private val ExpandedContentPadding: Dp = 10.dp
+private val ScrollableContentCornerRadius: Dp = 16.dp
 
 /**
  * A [androidx.compose.material3.HorizontalFloatingToolbar] custom variant whose container
@@ -87,13 +89,19 @@ fun ExpandableHorizontalFloatingToolbar(
                             Column(
                                 modifier = Modifier
                                     .heightIn(max = maxExpandedContentHeight)
-                                    .padding(bottom = ExpandedContentPadding)
-                                    .verticalScroll(scrollableContentScrollState)
                                     .padding(
                                         start = contentPadding.calculateStartPadding(layoutDirection),
                                         end = contentPadding.calculateEndPadding(layoutDirection),
-                                        top = ExpandedContentPadding,
-                                    ),
+                                        bottom = ExpandedContentPadding,
+                                    )
+                                    .clip(
+                                        RoundedCornerShape(
+                                            bottomStart = ScrollableContentCornerRadius,
+                                            bottomEnd = ScrollableContentCornerRadius,
+                                        )
+                                    )
+                                    .verticalScroll(scrollableContentScrollState)
+                                    .padding(top = ExpandedContentPadding),
                                 content = scrollable,
                             )
                         }

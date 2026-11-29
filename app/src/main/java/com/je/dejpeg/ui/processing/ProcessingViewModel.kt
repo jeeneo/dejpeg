@@ -497,7 +497,11 @@ class ProcessingViewModel(
             val path = CacheManager.getOutputFile(appContext, image.id).absolutePath
             val thumbnail = try {
                 withContext(Dispatchers.IO) {
-                    ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(File(path)))
+                    ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(File(path))).also { loaded ->
+                        if (loaded != null) {
+                            CacheManager.saveOutputName(appContext, image.id, image.filename)
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -519,6 +523,7 @@ class ProcessingViewModel(
                         outputPath = path,
                         processedWith = processedWith,
                         isOutputStale = false,
+                        hasBeenViewed = false,
                     )
                 }
             }
@@ -611,7 +616,7 @@ class ProcessingViewModel(
     private fun markOutputsStale() {
         imageRepository.images.update { list ->
             list.map { image ->
-                if (image.hasOutput) image.copy(isOutputStale = true) else image
+                if (image.hasOutput) image.copy(isOutputStale = true, hasBeenViewed = false) else image
             }
         }
     }
@@ -854,9 +859,8 @@ class ProcessingViewModel(
     }
 
     fun importOutputAsNewImage(imageId: String) {
-        val image = imageRepository.getImageById(imageId) ?: return
         viewModelScope.launch {
-            imageRepository.addImageFromOutputCache(appContext, imageId, image.filename)
+            imageRepository.addImageFromOutputCache(appContext, imageId)
         }
     }
 

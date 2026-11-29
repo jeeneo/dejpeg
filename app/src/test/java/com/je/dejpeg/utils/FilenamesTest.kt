@@ -41,6 +41,23 @@ class FilenamesTest {
     }
 
     @Test
+    fun `control characters are dropped from import names`() {
+        assertEquals("photo.png", displayFilename("pho\u0000to\n.png"))
+    }
+
+    @Test
+    fun `long import names keep their extension`() {
+        val result = displayFilename("a".repeat(200) + ".jpeg")
+        assertEquals("a".repeat(MAX_FILENAME_LENGTH) + ".jpeg", result)
+    }
+
+    @Test
+    fun `blank import names fall back`() {
+        assertEquals("image", displayFilename(null))
+        assertEquals("image", displayFilename("   "))
+    }
+
+    @Test
     fun `only the last extension is stripped from an import name`() {
         assertEquals("photo", withoutExtension("photo.jpg"))
         assertEquals("my.photo", withoutExtension("my.photo.png"))

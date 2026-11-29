@@ -16,6 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -214,6 +215,11 @@ fun ImageCard(
                                 modifier = Modifier
                                     .weight(1f, fill = false)
                                     .alignByBaseline()
+                                    .basicMarquee(
+                                        initialDelayMillis = 2600,
+                                        repeatDelayMillis = 2300,
+                                        velocity = 50.dp,
+                                    )
                             )
                             Text(
                                 image.size,

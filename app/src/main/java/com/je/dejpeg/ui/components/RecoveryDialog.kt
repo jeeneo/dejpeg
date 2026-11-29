@@ -48,6 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun RecoveryDialog(
@@ -58,7 +59,7 @@ fun RecoveryDialog(
     val recoveryImages = remember { mutableStateOf<List<RecoveryImage>>(emptyList()) }
     val showDialog = remember { mutableStateOf(false) }
     val discard: () -> Unit = {
-        discardRecoveryImages(context, scope) { showDialog.value = false }
+        discardRecoveryImages(context, scope, recoveryImages.value) { showDialog.value = false }
     }
 
     LaunchedEffect(Unit) {
@@ -66,10 +67,12 @@ fun RecoveryDialog(
         val cachedRecoveryImages = CacheManager.getRecoveryImages(context)
         if (cachedRecoveryImages.isNotEmpty()) {
             val existingIds = imageRepository.images.value.map { it.id }.toSet()
-            val newRecoveryImages = cachedRecoveryImages.filter { (id, _) -> id !in existingIds }
+            val newRecoveryImages = cachedRecoveryImages.filter { it.imageId !in existingIds }
             if (newRecoveryImages.isNotEmpty()) {
                 val loadedImages = mutableListOf<RecoveryImage>()
-                for ((imageId, file) in newRecoveryImages) {
+                for (recovered in newRecoveryImages) {
+                    val imageId = recovered.imageId
+                    val file = recovered.file
                     val processed = withContext(Dispatchers.IO) {
                         ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(file))
                     }
@@ -87,7 +90,7 @@ fun RecoveryDialog(
                         loadedImages.add(
                             RecoveryImage(
                                 imageId,
-                                "Recovered_${imageId.take(8)}",
+                                recovered.filename,
                                 processed,
                                 unprocessed,
                                 file.absolutePath,
@@ -111,8 +114,9 @@ fun RecoveryDialog(
             Log.d("RecoveryDialog", "User chose to keep recovered images")
             recoveryImages.value.forEach { img ->
                 val processed = img.processed
-                val unprocessedFile = CacheManager.getUnprocessedImage(context, img.imageId)
-                val uri = unprocessedFile?.let {
+                val sourceFile = CacheManager.getUnprocessedImage(context, img.imageId)
+                    ?: File(img.processedPath).takeIf(File::isFile)
+                val uri = sourceFile?.let {
                     FileProvider.getUriForFile(
                         context, "${context.packageName}.provider", it
                     )
@@ -121,7 +125,7 @@ fun RecoveryDialog(
                     ImageItem.fromThumbnail(
                         id = img.imageId,
                         uri = uri,
-                        filename = recoveredImagePrefix,
+                        filename = img.filename ?: recoveredImagePrefix,
                         thumbnail = img.unprocessed ?: processed,
                         outputBitmap = processed.bitmap,
                         outputPath = img.processedPath,
@@ -186,7 +190,7 @@ private const val TAG = "RecoveryDialog"
 
 private data class RecoveryImage(
     val imageId: String,
-    val label: String,
+    val filename: String?,
     val processed: Thumbnail,
     val unprocessed: Thumbnail?,
     val processedPath: String,
@@ -195,13 +199,14 @@ private data class RecoveryImage(
 private fun discardRecoveryImages(
     context: Context,
     scope: CoroutineScope,
+    recovered: List<RecoveryImage>,
     onDiscard: () -> Unit,
 ) {
     Log.d(TAG, "User chose to discard recovery images")
     onDiscard()
     scope.launch(Dispatchers.IO) {
-        CacheManager.getRecoveryImages(context).forEach { (id, _) ->
-            CacheManager.deleteImageFiles(context, id)
+        recovered.forEach { image ->
+            CacheManager.deleteImageFiles(context, image.imageId)
         }
     }
 }

@@ -13,6 +13,7 @@ import com.je.dejpeg.utils.CacheManager
 import com.je.dejpeg.utils.ImageLoadingHelper
 import com.je.dejpeg.utils.ImagePickerHelper
 import com.je.dejpeg.utils.ImageSource
+import com.je.dejpeg.utils.modelSuffix
 import com.je.dejpeg.utils.withoutExtension
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ class ImageRepository {
                             ImageLoadingHelper.loadThumbnail(ImageSource.FromUri(context, uri))
                                 ?: return@mapIndexedNotNull null
                         val imageId = UUID.randomUUID().toString()
+                        val filename = ImageLoadingHelper.getFileNameFromUri(context, uri)
                         ImagePickerHelper.adoptCameraCapture(
                             context = context,
                             fileName = uri.path?.substringAfterLast('/'),
@@ -59,7 +61,7 @@ class ImageRepository {
                         ImageItem.fromThumbnail(
                             imageId,
                             uri,
-                            ImageLoadingHelper.getFileNameFromUri(context, uri),
+                            filename,
                             thumbnail,
                         )
                     } catch (e: CancellationException) {
@@ -96,30 +98,47 @@ class ImageRepository {
         updateImageState(imageId) { it.copy(hasBeenSaved = true) }
     }
 
-    suspend fun addImageFromOutputCache(
-        context: Context,
-        sourceImageId: String,
-        sourceFilename: String,
-    ) {
-        val filename = uniqueDerivedFilename(sourceFilename)
+    suspend fun addImageFromOutputCache(context: Context, sourceImageId: String) {
+        val source = getImageById(sourceImageId) ?: return
+        val filename = uniqueImportedFilename(source)
         val item = withContext(Dispatchers.IO) {
-            val outputFile = CacheManager.getOutputFile(context, sourceImageId)
-            if (!outputFile.exists()) return@withContext null
-            val thumbnail = ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(outputFile))
-                ?: return@withContext null
+            val sourceOutput = CacheManager.getOutputFile(context, sourceImageId)
+                .takeIf { it.isFile } ?: return@withContext null
+            val imageId = UUID.randomUUID().toString()
+            val importedFile = CacheManager.getOutputFile(context, imageId)
+            val copied = runCatching {
+                sourceOutput.copyTo(importedFile, overwrite = true)
+            }.isSuccess && importedFile.isFile && importedFile.length() > 0L
+            if (!copied) {
+                importedFile.delete()
+                return@withContext null
+            }
+            CacheManager.saveOutputName(context, imageId, filename)
+            val thumbnail = try {
+                ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(importedFile))
+            } catch (e: CancellationException) {
+                importedFile.delete()
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load imported output: ${importedFile.name}", e)
+                null
+            }
+            if (thumbnail == null) {
+                importedFile.delete()
+                return@withContext null
+            }
             ImageItem.fromThumbnail(
-                id = UUID.randomUUID().toString(),
-                uri = outputFile.toUri(),
+                id = imageId,
+                uri = importedFile.toUri(),
                 filename = filename,
                 thumbnail = thumbnail,
-                processedWith = getImageById(sourceImageId)?.processedWith,
             )
         } ?: return
         images.update { it + item }
     }
 
-    private fun uniqueDerivedFilename(sourceFilename: String): String {
-        val base = "${withoutExtension(sourceFilename)}_processed"
+    private fun uniqueImportedFilename(source: ImageItem): String {
+        val base = "${withoutExtension(source.filename)}${modelSuffix(source.processedWith)}_output"
         val taken = images.value.mapTo(HashSet()) { it.filename }
         var candidate = "$base.png"
         var copy = 2

@@ -124,22 +124,16 @@ object ImageLoadingHelper {
     }
 
     fun getFileNameFromUri(context: Context, uri: Uri): String {
-        return try {
+        val displayName = try {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val columnIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (columnIndex >= 0) {
-                        cursor.getString(columnIndex) ?: "unknown"
-                    } else {
-                        uri.lastPathSegment ?: "unknown"
-                    }
-                } else {
-                    uri.lastPathSegment ?: "unknown"
-                }
-            } ?: uri.lastPathSegment ?: "unknown"
+                if (!cursor.moveToFirst()) return@use null
+                val columnIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (columnIndex >= 0) cursor.getString(columnIndex) else null
+            }
         } catch (_: Exception) {
-            uri.lastPathSegment ?: "unknown"
+            null
         }
+        return displayFilename(displayName ?: uri.lastPathSegment)
     }
 
 }
@@ -181,7 +175,7 @@ object ImagePickerHelper {
         if (fileName == null || !fileName.startsWith(CAMERA_CAPTURE_PREFIX)) return
         val tempFile = File(context.cacheDir, fileName)
         if (!tempFile.exists()) return
-        val target = File(context.cacheDir, "${imageId}_unprocessed.jpg")
+        val target = CacheManager.unprocessedFile(context, imageId, "jpg")
         if (tempFile.renameTo(target)) {
             Log.d(TAG, "Renamed camera capture to ${target.name}")
         }

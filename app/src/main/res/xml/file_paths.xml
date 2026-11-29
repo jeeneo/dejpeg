@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <!-- Allow sharing files from cache directory -->
     <cache-path
         name="shared_images"
         path="." />
-    <!-- Allow sharing files from external storage (Pictures, etc.) if needed -->
+    <files-path
+        name="outputs"
+        path="outputs" />
     <external-path
         name="external_files"
         path="." />

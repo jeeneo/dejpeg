@@ -14,6 +14,7 @@ import android.graphics.Shader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -129,7 +130,18 @@ private fun SingleImage(
 ) {
     val fullInput = rememberFullImage(image, output = false) ?: image.thumbnailBitmap
     ViewerScaffold(
-        title = { Text(image.filename, style = MaterialTheme.typography.titleMedium) },
+        title = {
+            Text(
+                image.filename,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee(
+                    initialDelayMillis = 2000,
+                    repeatDelayMillis = 2000,
+                    velocity = 20.dp,
+                ),
+            )
+        },
         onBack = onBack,
     ) {
         BeforeAfterSlider(
@@ -224,7 +236,16 @@ private fun CompareImages(
     ViewerScaffold(
         title = {
             if (isSelf) {
-                Text(image.filename, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    image.filename,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(
+                        initialDelayMillis = 2000,
+                        repeatDelayMillis = 2000,
+                        velocity = 20.dp,
+                    ),
+                )
             } else {
                 TopBarItems(
                     image = image,

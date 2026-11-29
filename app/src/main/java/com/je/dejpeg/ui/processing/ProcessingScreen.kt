@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -195,10 +196,23 @@ fun ProcessingScreen(
         ),
         actions = actions,
         modelBar = {
-            ModelBar(
-                settingsViewModel = settingsViewModel,
-                processingViewModel = processingViewModel,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(
+                        start = ScreenHorizontalPadding,
+                        end = ScreenHorizontalPadding,
+                        top = 8.dp,
+                        bottom = 4.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BottomBar(
+                    settingsViewModel = settingsViewModel,
+                    processingViewModel = processingViewModel,
+                )
+            }
         },
     )
 }
@@ -298,10 +312,7 @@ fun ProcessingScreenContent(
                 )
             }
         }
-        BottomBar(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            modelBar = modelBar,
-        )
+        modelBar()
     }
     ProcessingDialogHost(
         dialog = state.dialog,
