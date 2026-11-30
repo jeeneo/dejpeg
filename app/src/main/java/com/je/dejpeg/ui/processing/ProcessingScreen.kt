@@ -42,7 +42,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -117,6 +119,7 @@ fun ProcessingScreen(
     val saveState by processingViewModel.saveState.collectAsStateWithLifecycle()
     val isProcessing by processingViewModel.isProcessing.collectAsStateWithLifecycle()
     val swapSwipeActions by processingViewModel.swapSwipeActions.collectAsStateWithLifecycle()
+    val defaultImageSource by processingViewModel.defaultImageSource.collectAsStateWithLifecycle()
     val fbcnnStrength by settingsViewModel.fbcnnStrength.collectAsStateWithLifecycle()
     val activeModel by settingsViewModel.activeModel.collectAsStateWithLifecycle()
     val oidnInputScale by settingsViewModel.oidnInputScale.collectAsStateWithLifecycle()
@@ -193,6 +196,7 @@ fun ProcessingScreen(
             activeModel = activeModel,
             oidnInputScale = oidnInputScale,
             swapSwipeActions = swapSwipeActions,
+            defaultImageSource = defaultImageSource,
         ),
         actions = actions,
         modelBar = {
@@ -230,6 +234,7 @@ data class ProcessingScreenState(
     val activeModel: ActiveModel,
     val oidnInputScale: Float,
     val swapSwipeActions: Boolean,
+    val defaultImageSource: ImportSource? = null,
 ) {
     val isSelectionMode: Boolean get() = selectedImageIds.isNotEmpty()
 }
@@ -302,6 +307,7 @@ fun ProcessingScreenContent(
                         .weight(1f)
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background),
+                    defaultSource = state.defaultImageSource,
                     onPickSource = actions.onPickSource,
                 )
             } else {
@@ -423,13 +429,10 @@ private fun StrengthSlider(
 @Composable
 private fun EmptyState(
     modifier: Modifier,
+    defaultSource: ImportSource?,
     onPickSource: (ImportSource) -> Unit,
 ) {
-    val appPreferences = remember { AppPreferences() }
     var setAsDefault by remember { mutableStateOf(false) }
-    var defaultSource by remember {
-        mutableStateOf(ImportSource.fromPreference(appPreferences.loadDefaultImageSource()))
-    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -438,14 +441,7 @@ private fun EmptyState(
         Spacer(Modifier.height(24.dp))
         AddImagesArea(
             defaultSource = defaultSource,
-            onPick = { source ->
-                if (setAsDefault) {
-                    appPreferences.saveDefaultImageSource(source.preferenceValue)
-                    defaultSource = source
-                    setAsDefault = false
-                }
-                onPickSource(source)
-            },
+            onPick = onPickSource,
             setAsDefault = setAsDefault,
             onSetAsDefaultChange = { setAsDefault = it },
         )
@@ -520,7 +516,7 @@ private fun AddImagesArea(
                         },
                     ) {
                         Icon(
-                            Icons.Rounded.AddPhotoAlternate,
+                            defaultSource?.icon() ?: rememberVectorPainter(Icons.Rounded.Add),
                             contentDescription = null,
                             modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize)
                         )
@@ -543,22 +539,14 @@ private fun AddImagesArea(
                     }
                     DropdownMenu(
                         expanded = choosingSource, onDismissRequest = { choosingSource = false }) {
-                        ImportSource.entries.forEach { source ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(source.labelRes)) },
-                                leadingIcon = { Icon(source.icon(), contentDescription = null) },
-                                onClick = {
-                                    HapticPatterns.tap()
-                                    choosingSource = false
-                                    onPick(source)
-                                },
-                            )
-                        }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.set_as_default)) },
-                            trailingIcon = { Checkbox(setAsDefault, null) },
-                            onClick = { HapticPatterns.tap(); onSetAsDefaultChange(!setAsDefault) },
+                        ImportSourceMenu(
+                            defaultSource = defaultSource,
+                            setAsDefault = setAsDefault,
+                            onSetAsDefaultChange = onSetAsDefaultChange,
+                            onPick = { source ->
+                                choosingSource = false
+                                onPick(source)
+                            },
                         )
                     }
                 },
@@ -568,7 +556,7 @@ private fun AddImagesArea(
 }
 
 @Composable
-private fun ImportSource.icon(): Painter = when (this) {
+internal fun ImportSource.icon(): Painter = when (this) {
     ImportSource.Gallery -> painterResource(R.drawable.ic_gallery)
     ImportSource.Internal -> rememberVectorPainter(Icons.Outlined.Photo)
     ImportSource.Documents -> rememberVectorPainter(Icons.Outlined.Folder)
@@ -582,6 +570,43 @@ private val ImportSource.labelRes: Int
         ImportSource.Documents -> R.string.documents
         ImportSource.Camera -> R.string.camera
     }
+
+@Composable
+internal fun ImportSourceMenu(
+    defaultSource: ImportSource?,
+    setAsDefault: Boolean,
+    onSetAsDefaultChange: (Boolean) -> Unit,
+    onPick: (ImportSource) -> Unit,
+) {
+    val appPreferences = remember { AppPreferences() }
+    ImportSource.entries.forEach { source ->
+        DropdownMenuItem(
+            text = { Text(stringResource(source.labelRes)) },
+            leadingIcon = { Icon(source.icon(), contentDescription = null) },
+            onClick = {
+                HapticPatterns.tap()
+                if (setAsDefault) {
+                    appPreferences.saveDefaultImageSource(source.preferenceValue)
+                    onSetAsDefaultChange(false)
+                }
+                onPick(source)
+            },
+        )
+    }
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.set_as_default)) },
+        trailingIcon = { Checkbox(setAsDefault, null) },
+        onClick = { HapticPatterns.tap(); onSetAsDefaultChange(!setAsDefault) },
+    )
+    if (defaultSource != null) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.clear_default)) },
+            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            onClick = { HapticPatterns.tap(); appPreferences.clearDefaultImageSource() },
+        )
+    }
+}
 
 @Composable
 private fun ColumnScope.ImageList(

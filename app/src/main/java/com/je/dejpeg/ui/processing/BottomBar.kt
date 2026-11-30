@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -48,6 +47,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
@@ -78,7 +78,6 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -121,16 +120,19 @@ fun BottomBar(
     val isProcessing by processingViewModel.isProcessing.collectAsStateWithLifecycle()
     val models = importedModels.flatMap { (type, names) -> names.map { name -> name to type } }
     val swapSwipeActions by processingViewModel.swapSwipeActions.collectAsStateWithLifecycle()
+    val defaultSource by processingViewModel.defaultImageSource.collectAsStateWithLifecycle()
     val appPreferences = remember { AppPreferences() }
     val hasImages = images.isNotEmpty()
-    var menuExpanded by remember { mutableStateOf(false) }
+    var barExpanded by remember { mutableStateOf(false) }
+    var sourceMenuExpanded by remember { mutableStateOf(false) }
+    var setSourceAsDefault by remember { mutableStateOf(false) }
     val modelListScrollState = rememberScrollState()
     var activeModelOffset by remember { mutableIntStateOf(0) }
-    LaunchedEffect(menuExpanded, activeModelOffset) {
-        if (menuExpanded) modelListScrollState.scrollTo(activeModelOffset)
+    LaunchedEffect(barExpanded, activeModelOffset) {
+        if (barExpanded) modelListScrollState.scrollTo(activeModelOffset)
     }
-    BackHandler(enabled = menuExpanded) {
-        menuExpanded = false
+    BackHandler(enabled = barExpanded) {
+        barExpanded = false
     }
     var showModeSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
@@ -145,7 +147,7 @@ fun BottomBar(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            menuExpanded = false
+            barExpanded = false
             showImportProgress.value = true
             importProgress = 0
             settingsViewModel.importModels(
@@ -178,7 +180,7 @@ fun BottomBar(
         label = "primary_fg"
     )
     val chevronRotation by animateFloatAsState(
-        targetValue = if (menuExpanded) -180f else 0f,
+        targetValue = if (barExpanded) -180f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "menu_chevron",
     )
@@ -197,19 +199,19 @@ fun BottomBar(
         contentAlignment = Alignment.BottomCenter,
     ) {
         val isWide = maxWidth >= WideMenuBreakpoint
-        if (menuExpanded) {
+        if (barExpanded) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { menuExpanded = false },
+                    ) { HapticPatterns.tap(); barExpanded = false },
             )
         }
         ExpandableHorizontalFloatingToolbar(
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
-            expanded = menuExpanded,
+            expanded = barExpanded,
             content = {
                 Row {
                     if (hasImages) {
@@ -224,9 +226,8 @@ fun BottomBar(
                             Box(contentAlignment = Alignment.Center) {
                                 listOf(true, false).forEach { state ->
                                     Box(
-                                        Modifier
-                                            .alpha(0f)
-                                            .clearAndSetSemantics {}) {
+                                        Modifier.alpha(0f)
+                                    ) {
                                         ButtonContent(state)
                                     }
                                 }
@@ -246,10 +247,10 @@ fun BottomBar(
                             }
                         }
                     }
-                    if (menuExpanded) Spacer(Modifier.weight(1f))
+                    if (barExpanded) Spacer(Modifier.weight(1f))
                     IconButton(onClick = {
                         HapticPatterns.tap()
-                        menuExpanded = !menuExpanded
+                        barExpanded = !barExpanded
                     }) {
                         Icon(
                             Icons.Rounded.KeyboardArrowDown,
@@ -320,7 +321,7 @@ fun BottomBar(
                                     shapes = segmentedListShapes(index + 1, models.size),
                                     onClick = {
                                         HapticPatterns.tap()
-                                        menuExpanded = false
+                                        if (!isActive) barExpanded = false
                                         if (isProcessing) {
                                             scope.launch {
                                                 SnackbarController.pushEvent(
@@ -347,7 +348,7 @@ fun BottomBar(
                                         }
                                         Text(
                                             modelName,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.labelLarge,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
@@ -404,11 +405,12 @@ fun BottomBar(
                 }
             },
             expandedContent = {
-                val hasModel = activeModel.type != null
+                val canModel = activeModel.type != null
                 val firstOfPair = segmentedListShapes(1, 2)
                 val lastOfPair = segmentedListShapes(2, 2)
                 val soloShape = segmentedListShapes(1, 1)
-                val settingsShapes = if (hasModel) lastOfPair else soloShape
+                val settingsShapes = if (canModel) lastOfPair else soloShape
+                if (models.isEmpty()) Spacer(Modifier.height(10.dp))
                 if (isWide) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -432,7 +434,7 @@ fun BottomBar(
                                 shapes = lastOfPair
                             ) {
                                 HapticPatterns.tap()
-                                menuExpanded = false
+                                barExpanded = false
                                 uriHandler.openUri("https://codeberg.org/dryerlint/dejpeg/src/branch/main/models")
                             }
                         }
@@ -440,7 +442,7 @@ fun BottomBar(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(GroupedListSpacing),
                         ) {
-                            if (hasModel) {
+                            if (canModel) {
                                 MenuItem(
                                     icon = Icons.Rounded.Tune,
                                     label = stringResource(R.string.model_options),
@@ -476,11 +478,11 @@ fun BottomBar(
                         shapes = lastOfPair
                     ) {
                         HapticPatterns.tap()
-                        menuExpanded = false
+                        barExpanded = false
                         uriHandler.openUri("https://codeberg.org/dryerlint/dejpeg/src/branch/main/models")
                     }
                     Spacer(Modifier.height(ListSectionSpacing))
-                    if (hasModel) {
+                    if (canModel) {
                         MenuItem(
                             icon = Icons.Rounded.Tune,
                             label = stringResource(R.string.model_options),
@@ -507,33 +509,61 @@ fun BottomBar(
                     fabContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
                 val shape = FloatingActionButtonDefaults.shape
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    shape = shape,
-                    color = fabColors.fabContainerColor,
-                    contentColor = fabColors.fabContentColor,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 3.dp,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(shape)
-                            .combinedClickable(
-                                interactionSource = interactionSource,
-                                indication = LocalIndication.current,
-                                role = Role.Button,
-                                onClickLabel = stringResource(R.string.add_images),
-                                onClick = {
-                                    HapticPatterns.tap()
-                                    processingViewModel.onImportClicked()
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
+                val addImagesLabel = stringResource(R.string.add_images)
+                Box {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        shape = shape,
+                        color = fabColors.fabContainerColor,
+                        contentColor = fabColors.fabContentColor,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 3.dp,
                     ) {
-                        Icon(
-                            Icons.Rounded.AddPhotoAlternate,
-                            contentDescription = stringResource(R.string.add_images),
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(shape)
+                                .combinedClickable(
+                                    interactionSource = interactionSource,
+                                    indication = LocalIndication.current,
+                                    role = Role.Button,
+                                    onClickLabel = addImagesLabel,
+                                    onClick = {
+                                        HapticPatterns.tap()
+                                        val source = defaultSource
+                                        if (source == null) sourceMenuExpanded = true
+                                        else processingViewModel.onSourcePicked(source)
+                                    },
+                                    onLongClick = {
+                                        HapticPatterns.longPress()
+                                        sourceMenuExpanded = true
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val source = defaultSource
+                            if (source == null) {
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    contentDescription = addImagesLabel,
+                                )
+                            } else {
+                                Icon(source.icon(), contentDescription = addImagesLabel)
+                            }
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = sourceMenuExpanded,
+                        onDismissRequest = { sourceMenuExpanded = false },
+                    ) {
+                        ImportSourceMenu(
+                            defaultSource = defaultSource,
+                            setAsDefault = setSourceAsDefault,
+                            onSetAsDefaultChange = { setSourceAsDefault = it },
+                            onPick = { source ->
+                                sourceMenuExpanded = false
+                                processingViewModel.onSourcePicked(source)
+                            },
                         )
                     }
                 }
@@ -583,25 +613,20 @@ private fun MenuItem(
         shapes = shapes,
         onClick = onClick,
     ) {
-        MenuRow(icon = icon, label = label)
-    }
-}
-
-@Composable
-private fun MenuRow(icon: ImageVector, label: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ListSectionSpacing),
-    ) {
-        Icon(icon, contentDescription = null)
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ListSectionSpacing),
+        ) {
+            Icon(icon, contentDescription = null)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

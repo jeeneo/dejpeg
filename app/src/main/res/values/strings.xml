@@ -41,6 +41,7 @@
     <string name="gallery">Gallery</string>
     <string name="documents">Documents</string>
     <string name="set_as_default">Set as default</string>
+    <string name="clear_default">Clear default</string>
     <string name="info">Info</string>
     <string name="ok">OK</string>
     <string name="strength">Strength: %1$d</string>

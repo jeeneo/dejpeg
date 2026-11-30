@@ -66,7 +66,10 @@ fun AppSettingsDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SegmentedListItem(
-                    colors = colors, shapes = segmentedListShapes(1, 3), onClick = {
+                    colors = colors,
+                    selected = hapticsEnabled,
+                    shapes = segmentedListShapes(1, 3),
+                    onClick = {
                         if (!hapticsEnabled) {
                             HapticPatterns.tap(true)
                         }
@@ -90,7 +93,10 @@ fun AppSettingsDialog(
                 }
                 Spacer(modifier = Modifier.height(GroupedListSpacing))
                 SegmentedListItem(
-                    colors = colors, shapes = segmentedListShapes(2, 3), onClick = {
+                    colors = colors,
+                    selected = showSaveDialog,
+                    shapes = segmentedListShapes(2, 3),
+                    onClick = {
                         HapticPatterns.tap(); showSaveDialog =
                         !showSaveDialog; appPreferences.saveShowSaveDialog(showSaveDialog)
                     }) {
@@ -106,7 +112,10 @@ fun AppSettingsDialog(
                 }
                 Spacer(modifier = Modifier.height(GroupedListSpacing))
                 SegmentedListItem(
-                    colors = colors, shapes = segmentedListShapes(3, 3), onClick = {
+                    colors = colors,
+                    selected = swapSwipeActions,
+                    shapes = segmentedListShapes(3, 3),
+                    onClick = {
                         HapticPatterns.tap(); onSwapSwipeActionsChange(!swapSwipeActions)
                     }) {
                     LabeledSwitch(

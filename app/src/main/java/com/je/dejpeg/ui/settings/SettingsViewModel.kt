@@ -87,7 +87,6 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch {
             val installed = ModelType.entries.associateWith { installedModels(it) }
             importedModels.value = installed
-            val allModels = installed.values.flatten()
             val saved = prefs.loadActiveModel()?.takeIf { it.type.enabled }
             val savedType = saved?.type
             val savedName = saved?.modelName?.takeIf { installed[saved.type]?.contains(it) == true }

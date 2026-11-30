@@ -40,6 +40,7 @@ fun LiteRTSettings(
     val itemCount = if (gpuActive) 1 else 2
     SegmentedListItem(
         colors = colors,
+        selected = gpuActive,
         shapes = segmentedListShapes(1, itemCount),
         onClick = {
             if (gpuSupported) {
@@ -55,8 +56,8 @@ fun LiteRTSettings(
                 run {
                     if (gpuSupported) {
                         HapticPatterns.tap(); settingsViewModel.setUseGpu(
-                        it
-                    )
+                            it
+                        )
                     }
                 }
             })

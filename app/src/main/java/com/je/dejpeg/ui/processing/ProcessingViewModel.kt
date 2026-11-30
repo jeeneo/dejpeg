@@ -195,19 +195,25 @@ class ProcessingViewModel(
         imageRepository.images.map { images -> images.any { it.isProcessing } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val swapSwipeActions: StateFlow<Boolean> = callbackFlow {
-        trySend(appPreferences.loadSwapSwipeActions())
+    private fun <T> preferenceState(key: String, read: () -> T): StateFlow<T> = callbackFlow {
+        trySend(read())
         val prefs = appPreferences.prefs()
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == AppPreferences.KEY_SWAP_SWIPE_ACTIONS) {
-                trySend(appPreferences.loadSwapSwipeActions())
-            }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == key) trySend(read())
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.stateIn(
-        viewModelScope, SharingStarted.Eagerly, appPreferences.loadSwapSwipeActions()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, read())
+
+    private fun readDefaultImageSource(): ImportSource? =
+        ImportSource.fromPreference(appPreferences.loadDefaultImageSource())
+
+    val swapSwipeActions: StateFlow<Boolean> = preferenceState(
+        AppPreferences.KEY_SWAP_SWIPE_ACTIONS, appPreferences::loadSwapSwipeActions
     )
+
+    val defaultImageSource: StateFlow<ImportSource?> =
+        preferenceState(AppPreferences.KEY_DEFAULT_IMAGE_SOURCE, ::readDefaultImageSource)
 
     private var isAppVisible = false
 
@@ -284,12 +290,6 @@ class ProcessingViewModel(
 
     fun clearSelection() {
         _selectedImageIds.value = emptyList()
-    }
-
-    fun onImportClicked() {
-        val source = ImportSource.fromPreference(appPreferences.loadDefaultImageSource())
-            ?: ImportSource.Gallery
-        onSourcePicked(source)
     }
 
     fun onSourcePicked(source: ImportSource) {

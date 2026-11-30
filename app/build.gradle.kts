@@ -34,8 +34,8 @@ android {
         applicationId = "com.je.dejpeg"
         minSdk = 26
         targetSdk = 37
-        versionCode = 502
-        versionName = "5.0.2"
+        versionCode = 503
+        versionName = "5.0.3"
         ndk {
             abiFilters += abi
         }
