@@ -31,10 +31,10 @@ fun LiteRTSettings(
     settingsViewModel: SettingsViewModel,
     colors: ListItemColors,
 ) {
-    val useGpu by settingsViewModel.useGpu.collectAsState()
+    val useGPU by settingsViewModel.useGPU.collectAsState()
     val activeModel by settingsViewModel.activeModel.collectAsState()
-    val gpuSupported = !ModelManager.forcesCpu(activeModel.modelName)
-    val gpuActive = useGpu && gpuSupported
+    val supports = !ModelManager.forcesCpu(activeModel.modelName)
+    val gpuActive = useGPU && supports
     val parallelChunks by settingsViewModel.parallelChunks.collectAsState()
     val maxChunks = remember { Runtime.getRuntime().availableProcessors().coerceAtLeast(1) }
     val itemCount = if (gpuActive) 1 else 2
@@ -43,24 +43,28 @@ fun LiteRTSettings(
         selected = gpuActive,
         shapes = segmentedListShapes(1, itemCount),
         onClick = {
-            if (gpuSupported) {
-                HapticPatterns.tap(); settingsViewModel.setUseGpu(!useGpu)
+            if (supports) {
+                HapticPatterns.tap(); settingsViewModel.setUseGpu(!useGPU)
             }
-        }) {
+        },
+    ) {
         LabeledSwitch(
             title = stringResource(R.string.use_gpu),
-            desc = if (gpuSupported) "" else stringResource(R.string.use_gpu_unavailable),
+            desc = gpuDetail(
+                activeModel.toString(), active = gpuActive, supports = supports
+            ),
             checked = gpuActive,
-            enabled = gpuSupported,
+            enabled = supports,
             onCheckedChange = {
                 run {
-                    if (gpuSupported) {
+                    if (supports) {
                         HapticPatterns.tap(); settingsViewModel.setUseGpu(
                             it
                         )
                     }
                 }
-            })
+            },
+        )
     }
     Spacer(modifier = Modifier.height(GroupedListSpacing))
     AnimatedVisibility(
@@ -80,6 +84,17 @@ fun LiteRTSettings(
         }
     }
 }
+
+private val FBCNN_regex = Regex("fbcnn.*int8hybrid", RegexOption.IGNORE_CASE)
+@Composable
+private fun gpuDetail(activeModel: String, active: Boolean, supports: Boolean): String? =
+    if (FBCNN_regex.containsMatchIn(activeModel) && !active) {
+        stringResource(R.string.model_issues_cpu)
+    } else if (!supports) {
+        stringResource(R.string.use_gpu_unavailable)
+    } else {
+        null
+    }
 
 @Composable
 fun ONNXSettings(

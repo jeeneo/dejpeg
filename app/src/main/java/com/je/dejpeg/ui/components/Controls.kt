@@ -122,7 +122,7 @@ fun PowerSlider(
 @Composable
 fun LabeledSwitch(
     title: String,
-    desc: String = "",
+    desc: String? = null,
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
@@ -137,7 +137,8 @@ fun LabeledSwitch(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (desc.isNotEmpty()) {
+            if (desc != null) {
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = desc,
                     style = MaterialTheme.typography.bodySmall,

@@ -406,7 +406,7 @@ class ProcessingViewModel(
                 return@launch
             }
             val gpuModel = settingsViewModel.activeModel.value.modelName?.takeIf {
-                mode == ModelType.LITERT && settingsViewModel.useGpu.value &&
+                mode == ModelType.LITERT && settingsViewModel.useGPU.value &&
                         !ModelManager.forcesCpu(it)
             }
             if (gpuModel != null && !ModelManager.gpuCacheExists(appContext, gpuModel)) {
@@ -475,7 +475,7 @@ class ProcessingViewModel(
                     strength = settingsViewModel.fbcnnStrength.value,
                     overlapSize = settingsViewModel.overlapSize.value,
                     parallelChunks = settingsViewModel.parallelChunks.value,
-                    useGpu = settingsViewModel.useGpu.value,
+                    useGpu = settingsViewModel.useGPU.value,
                 )
             }
 

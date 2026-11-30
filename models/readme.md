@@ -13,6 +13,8 @@ Models have an info icon you can tap to show this info as well
 - [Grayscale](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/compression/FBCNN/fbcnn_gray_int8hybrid_t256.tflite?download=true)
 - [Double grayscale](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/compression/FBCNN/fbcnn_gray_double_int8hybrid_t256.tflite?download=true)
 
+Note: int8 FBCNN models have weird color artifacts if ran on CPU, a fix will be implemented soon.
+
 **Jaywreck3** ([source](https://openmodeldb.info/models/NMKD-Jaywreck3-Lite))
 - [NMKD-Jaywreck3-Lite](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/compression/Jaywreck3/1x-NMKD-Jaywreck3-Lite-int8hybrid_nhwc_t256.tflite?download=true)
 

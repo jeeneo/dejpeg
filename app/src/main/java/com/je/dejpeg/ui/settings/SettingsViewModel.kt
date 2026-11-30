@@ -31,7 +31,7 @@ class SettingsViewModel : ViewModel() {
     val chunkSize = MutableStateFlow(AppPreferences.DEFAULT_CHUNK_SIZE)
     val onnxDeviceThreads = MutableStateFlow(AppPreferences.DEFAULT_ONNX_DEVICE_THREADS)
     val parallelChunks = MutableStateFlow(AppPreferences.DEFAULT_PARALLEL_CHUNKS)
-    val useGpu = MutableStateFlow(true)
+    val useGPU = MutableStateFlow(true)
     val fbcnnStrength = MutableStateFlow(AppPreferences.DEFAULT_FBCNN_STRENGTH)
     val importedModels = MutableStateFlow<Map<ModelType, List<String>>>(emptyMap())
     val oidnHdr = MutableStateFlow(false)
@@ -75,7 +75,7 @@ class SettingsViewModel : ViewModel() {
             overlapSize.value = it.loadOverlapSize()
             onnxDeviceThreads.value = it.loadOnnxDeviceThreads()
             parallelChunks.value = it.loadParallelChunks()
-            useGpu.value = it.loadUseGpu()
+            useGPU.value = it.loadUseGpu()
             fbcnnStrength.value = it.loadFbcnnStrength()
             oidnHdr.value = it.loadOidnHdr()
             oidnSrgb.value = it.loadOidnSrgb()
@@ -176,7 +176,7 @@ class SettingsViewModel : ViewModel() {
         persistPref(onnxDeviceThreads, numThreads) { appPreferences?.saveOnnxDeviceThreads(it) }
 
     fun setUseGpu(enabled: Boolean) =
-        persistPref(useGpu, enabled) { appPreferences?.saveUseGpu(it) }
+        persistPref(useGPU, enabled) { appPreferences?.saveUseGpu(it) }
 
     fun setFbcnnStrength(strength: Float) {
         persistPref(fbcnnStrength, strength) { appPreferences?.saveFbcnnStrength(it) }

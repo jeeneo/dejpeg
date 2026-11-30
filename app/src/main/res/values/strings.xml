@@ -239,4 +239,5 @@
     <string name="select_format">Select format</string>
     <string name="share_image_desc">Share image</string>
     <string name="error_sharing_image_generic">The image couldn\'t be shared.</string>
+    <string name="model_issues_cpu">This model has issues on CPU</string>
 </resources>
