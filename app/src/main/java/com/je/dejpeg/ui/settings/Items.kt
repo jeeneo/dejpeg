@@ -50,10 +50,11 @@ fun OnnxModelsDialog(
         text = { Text(stringResource(R.string.onnx_models_message)) },
         confirmButton = {
             MorphButton(
-                label = stringResource(R.string.delete),
                 onClick = { HapticPatterns.tap(); onDelete() },
                 colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            )
+            ) {
+                Text(stringResource(R.string.delete))
+            }
         },
         dismissButton = {
             Row {

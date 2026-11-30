@@ -5,7 +5,6 @@
     <string name="before">前</string>
     <string name="after">后</string>
     <string name="save_image">保存图像</string>
-    <string name="overwrite_image">覆盖图像？</string>
     <string name="already_exists">该图像已存在。要覆盖吗？</string>
     <string name="filename">文件名</string>
     <string name="dont_show_dialog">不再显示</string>

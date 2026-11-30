@@ -179,15 +179,15 @@ fun ProcessingDialogHost(
         )
 
         is ProcessingDialog.SaveOptions -> SaveImageDialog(
-            title = stringResource(R.string.save_image),
             defaultFilename = dialog.defaultFilename,
+            initialFormat = dialog.options.format,
+            initialQuality = dialog.options.quality,
             overwriteMode = false,
             onDismissRequest = actions.onDismiss,
             onSave = actions.onConfirmSave,
         )
 
         is ProcessingDialog.ConfirmOverwrite -> SaveImageDialog(
-            title = stringResource(R.string.overwrite_image),
             defaultFilename = dialog.filename,
             initialFormat = dialog.options.format,
             initialQuality = dialog.options.quality,

@@ -215,7 +215,7 @@ fun BottomBar(
             content = {
                 Row {
                     if (hasImages) {
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         MorphButton(
                             onClick = { HapticPatterns.tap(); onPrimary() },
                             colors = ButtonDefaults.buttonColors(
@@ -410,7 +410,6 @@ fun BottomBar(
                 val lastOfPair = segmentedListShapes(2, 2)
                 val soloShape = segmentedListShapes(1, 1)
                 val settingsShapes = if (canModel) lastOfPair else soloShape
-                if (models.isEmpty()) Spacer(Modifier.height(10.dp))
                 if (isWide) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

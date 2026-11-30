@@ -313,8 +313,9 @@ fun BRISQUEScreen(
                     MorphButton(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { HapticPatterns.tap(); viewModel.cancelWork(context) },
-                        label = stringResource(R.string.cancel)
-                    )
+                    ) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             }
             Spacer(Modifier.size(8.dp))
@@ -580,7 +581,9 @@ private fun BrisqueSettingsDialog(
                         sharpnessWeight
                     )
                 )
-            }, label = stringResource(R.string.save))
+            }) {
+                Text(stringResource(R.string.save))
+            }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

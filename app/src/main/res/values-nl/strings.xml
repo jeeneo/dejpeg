@@ -5,7 +5,6 @@
     <string name="before">Voor</string>
     <string name="after">Na</string>
     <string name="save_image">Afbeelding opslaan</string>
-    <string name="overwrite_image">Afbeelding overschrijven?</string>
     <string name="already_exists">Deze afbeelding bestaat al. Overschrijven?</string>
     <string name="filename">Bestandsnaam</string>
     <string name="dont_show_dialog">Niet meer tonen</string>

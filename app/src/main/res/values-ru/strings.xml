@@ -5,7 +5,6 @@
     <string name="before">До</string>
     <string name="after">После</string>
     <string name="save_image">Сохранить изображение</string>
-    <string name="overwrite_image">Перезаписать изображение?</string>
     <string name="already_exists">Это изображение уже существует. Перезаписать?</string>
     <string name="filename">Имя файла</string>
     <string name="dont_show_dialog">Не показывать снова</string>

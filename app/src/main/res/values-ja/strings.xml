@@ -5,7 +5,6 @@
     <string name="before">処理前</string>
     <string name="after">処理後</string>
     <string name="save_image">画像を保存</string>
-    <string name="overwrite_image">画像を上書きしますか？</string>
     <string name="already_exists">その画像は既に存在します。上書きしますか？</string>
     <string name="filename">ファイル名</string>
     <string name="dont_show_dialog">今後表示しない</string>

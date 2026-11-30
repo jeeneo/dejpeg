@@ -85,6 +85,7 @@ class AppPreferences {
     fun saveDefaultImageSource(source: String) = prefs().edit {
         putString(KEY_DEFAULT_IMAGE_SOURCE, source)
     }
+
     fun clearDefaultImageSource() = prefs().edit {
         remove(KEY_DEFAULT_IMAGE_SOURCE)
     }

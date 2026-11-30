@@ -5,7 +5,6 @@
     <string name="before">Prima</string>
     <string name="after">Dopo</string>
     <string name="save_image">Salva immagine</string>
-    <string name="overwrite_image">Sovrascrivere l\'immagine?</string>
     <string name="already_exists">Questa immagine esiste già. Sovrascrivere?</string>
     <string name="filename">Nome file</string>
     <string name="dont_show_dialog">Non mostrare più</string>

@@ -96,6 +96,7 @@ sealed interface ProcessingDialog {
         val imageIds: List<String>,
         val defaultFilename: String,
         val removeAfter: Boolean = false,
+        val options: ExportOptions = ExportOptions(),
     ) : ProcessingDialog
 
     data class ConfirmOverwrite(
@@ -497,11 +498,12 @@ class ProcessingViewModel(
             val path = CacheManager.getOutputFile(appContext, image.id).absolutePath
             val thumbnail = try {
                 withContext(Dispatchers.IO) {
-                    ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(File(path))).also { loaded ->
-                        if (loaded != null) {
-                            CacheManager.saveOutputName(appContext, image.id, image.filename)
+                    ImageLoadingHelper.loadThumbnail(ImageSource.FromFile(File(path)))
+                        .also { loaded ->
+                            if (loaded != null) {
+                                CacheManager.saveOutputName(appContext, image.id, image.filename)
+                            }
                         }
-                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -616,7 +618,10 @@ class ProcessingViewModel(
     private fun markOutputsStale() {
         imageRepository.images.update { list ->
             list.map { image ->
-                if (image.hasOutput) image.copy(isOutputStale = true, hasBeenViewed = false) else image
+                if (image.hasOutput) image.copy(
+                    isOutputStale = true,
+                    hasBeenViewed = false
+                ) else image
             }
         }
     }
@@ -703,20 +708,6 @@ class ProcessingViewModel(
         }
     }
 
-    fun saveDirect(imageId: String, filename: String, options: ExportOptions) {
-        val image = imageRepository.getImageById(imageId) ?: return
-        if (!image.hasOutput) {
-            reportSaveError(status(R.string.error_output_missing))
-            return
-        }
-        gateSave(
-            imageIds = listOf(imageId),
-            removeAfter = false,
-            filename = filename,
-            options = options,
-        )
-    }
-
     fun requestRemoval(ids: Collection<String>) {
         val targets = ids.mapNotNull { id -> imageRepository.getImageById(id) }
         removeImagesNow(targets.filter { !it.hasOutput && !it.isProcessing }.map { it.id })
@@ -731,23 +722,35 @@ class ProcessingViewModel(
         }
     }
 
-    fun requestSave(ids: Collection<String>, removeAfter: Boolean): Boolean {
+    fun requestSave(
+        ids: Collection<String>,
+        removeAfter: Boolean,
+        filename: String? = null,
+        options: ExportOptions = ExportOptions(),
+    ): Boolean {
         val validIds = ids.filter { imageRepository.getImageById(it)?.hasOutput == true }
         return validIds.isNotEmpty() && if (validIds.size > 1) {
-            saveImages(validIds, null, overwrite = false, removeAfter = removeAfter)
+            saveImages(
+                validIds,
+                null,
+                overwrite = false,
+                removeAfter = removeAfter,
+                options = options
+            )
             false
         } else if (appPreferences.loadShowSaveDialog()) {
             val image = imageRepository.getImageById(validIds.single())
             showDialog(
                 ProcessingDialog.SaveOptions(
                     imageIds = validIds,
-                    defaultFilename = image?.exportName.orEmpty(),
+                    defaultFilename = filename ?: image?.exportName.orEmpty(),
                     removeAfter = removeAfter,
+                    options = options,
                 )
             )
             true
         } else {
-            gateSave(validIds, removeAfter, filename = null)
+            gateSave(validIds, removeAfter, filename = filename, options = options)
             false
         }
     }

@@ -45,8 +45,7 @@ data class ExportOptions(
         const val MIN_QUALITY = 10
         const val MAX_QUALITY = 100
         const val QUALITY_STEP = 10
-        const val DEFAULT_QUALITY = 90
-        internal const val QUALITY_STEPS =
-            (MAX_QUALITY - MIN_QUALITY) / QUALITY_STEP - 1
+        const val DEFAULT_QUALITY = 100
+        internal const val QUALITY_STEPS = (MAX_QUALITY - MIN_QUALITY) / QUALITY_STEP - 1
     }
 }

@@ -93,20 +93,20 @@ fun ExpandableHorizontalFloatingToolbar(
                         scrollableExpandedContent?.let { scrollable ->
                             Column(
                                 modifier = Modifier
-                                    .heightIn(max = maxExpandedContentHeight)
                                     .padding(
+                                        top = ToolbarToFabGap,
+                                        bottom = ToolbarToFabGap,
                                         start = contentPadding.calculateStartPadding(layoutDirection),
                                         end = contentPadding.calculateEndPadding(layoutDirection),
-                                        bottom = ExpandedContentPadding,
                                     )
+                                    .heightIn(max = maxExpandedContentHeight)
                                     .clip(
                                         RoundedCornerShape(
                                             bottomStart = ScrollableContentCornerRadius,
                                             bottomEnd = ScrollableContentCornerRadius,
                                         )
                                     )
-                                    .verticalScroll(scrollableContentScrollState)
-                                    .padding(top = ExpandedContentPadding),
+                                    .verticalScroll(scrollableContentScrollState),
                                 content = scrollable,
                             )
                         }
@@ -115,11 +115,10 @@ fun ExpandableHorizontalFloatingToolbar(
                                 start = contentPadding.calculateStartPadding(layoutDirection),
                                 end = contentPadding.calculateEndPadding(layoutDirection),
                                 top = if (scrollableExpandedContent == null) {
-                                    ExpandedContentPadding
+                                    ToolbarToFabGap
                                 } else {
                                     0.dp
                                 },
-                                bottom = ExpandedContentPadding,
                             ),
                             content = expandedContent,
                         )

@@ -5,7 +5,6 @@
     <string name="before">قبل</string>
     <string name="after">بعد</string>
     <string name="save_image">حفظ الصورة</string>
-    <string name="overwrite_image">استبدال الصورة؟</string>
     <string name="already_exists">هذه الصورة موجودة بالفعل. استبدال؟</string>
     <string name="filename">اسم الملف</string>
     <string name="dont_show_dialog">عدم الإظهار مرة أخرى</string>

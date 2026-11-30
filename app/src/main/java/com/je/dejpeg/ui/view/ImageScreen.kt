@@ -308,8 +308,8 @@ private fun CompareImages(
                         }
                     }
                 },
-                onSave = {
-                    viewModel.saveDirect(image.id, fileName, exportOptions)
+                onRequestSave = {
+                    viewModel.requestSave(listOf(image.id), false, fileName, exportOptions)
                 },
                 onSaveAs = {
                     saveAsLauncher.launch("$fileName.${format.extension}")

@@ -5,7 +5,6 @@
     <string name="before">Önce</string>
     <string name="after">Sonra</string>
     <string name="save_image">Görseli kaydet</string>
-    <string name="overwrite_image">Görselin üzerine yazılsın mı?</string>
     <string name="already_exists">Bu görsel zaten var. Üzerine yazılsın mı?</string>
     <string name="filename">Dosya adı</string>
     <string name="dont_show_dialog">Tekrar gösterme</string>

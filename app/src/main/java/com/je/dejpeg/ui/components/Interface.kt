@@ -3,8 +3,6 @@ package com.je.dejpeg.ui.components
 import android.annotation.SuppressLint
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -14,7 +12,6 @@ import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -77,30 +74,6 @@ fun CornerRole.toListItemShapes(
     val pressed = toShape(pressedOuter, pressedInner)
     return remember(this, idle, pressed, defaults) {
         defaults.copy(shape = idle, pressedShape = pressed)
-    }
-}
-
-@SuppressLint("MissingHapticFeedback")
-@Composable
-fun MorphButton(
-    modifier: Modifier = Modifier,
-    label: String,
-    icon: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    interactionSource: MutableInteractionSource? = null,
-    colors: ButtonColors = ButtonDefaults.buttonColors()
-) {
-    Button(
-        onClick = onClick, modifier = modifier, enabled = enabled, shapes = ButtonShapes(
-            shape = RoundedCornerShape(21.dp), pressedShape = RoundedCornerShape(8.dp)
-        ), interactionSource = interactionSource, colors = colors
-    ) {
-        if (icon != null) {
-            icon()
-            Spacer(Modifier.width(5.dp))
-        }
-        Text(label)
     }
 }
 
