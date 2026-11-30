@@ -68,22 +68,23 @@ These models have more targeted usages
 
 **BriaAI RMBG**
 
-[RMBG 1.4](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/RMBG/BriaAI_RMBG_1.4_int8hybrid_t1024.tflite?download=true) ([source](https://huggingface.co/briaai/RMBG-1.4))
+- [RMBG 1.4](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/RMBG/BriaAI_RMBG_1.4_int8hybrid_t1024.tflite?download=true) ([source](https://huggingface.co/briaai/RMBG-1.4))
 
 **u2net** ([source](https://github.com/xuebinqin/u-2-net))
 
-[u2net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/u2net/u2net_fp16_t320.tflite?download=true)
+- [u2net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/u2net/u2net_fp16_t320.tflite?download=true)
 
 **DIS IS-Net**
 
-[IS-Net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/IS-Net/IS-Net_fp16_t1024.tflite?download=true) ([source](https://github.com/xuebinqin/DIS))
+- [IS-Net](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/background-removal/IS-Net/IS-Net_fp16_t1024.tflite?download=true) ([source](https://github.com/xuebinqin/DIS))
 
 ### Colorization
 
 **DDColor**
 
-[DDColor-tiny](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/colorization/ddcolor_tiny_fp16.tflite?download=true) ([source](https://huggingface.co/AtlasPilotPuppy1/ddcolor-tiny-litert))
-  - Adds color to greyscale images
+Adds color to greyscale images
+
+- [DDColor-tiny](https://huggingface.co/colpona/dejpeg-models/resolve/main/tflite/colorization/ddcolor_tiny_fp16.tflite?download=true) ([source](https://huggingface.co/AtlasPilotPuppy1/ddcolor-tiny-litert))
 
 ### Small models
 
