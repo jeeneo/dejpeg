@@ -32,6 +32,7 @@
     <string name="documents">Документы</string>
     <string name="camera">Камера</string>
     <string name="set_as_default">Установить по умолчанию</string>
+    <string name="clear_default">Сбросить значение по умолчанию</string>
     <string name="info">Информация</string>
     <string name="ok">ОК</string>
     <string name="strength">Сила: %1$d</string>

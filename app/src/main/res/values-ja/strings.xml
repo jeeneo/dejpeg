@@ -29,6 +29,7 @@
     <string name="documents">ドキュメント</string>
     <string name="camera">カメラ</string>
     <string name="set_as_default">デフォルトに設定</string>
+    <string name="clear_default">デフォルトをクリア</string>
     <string name="info">情報</string>
     <string name="ok">OK</string>
     <string name="strength">強さ: %1$d</string>

@@ -30,6 +30,7 @@
     <string name="documents">Belgeler</string>
     <string name="camera">Kamera</string>
     <string name="set_as_default">Varsayılan olarak ayarla</string>
+    <string name="clear_default">Varsayılanı temizle</string>
     <string name="info">Bilgi</string>
     <string name="ok">Tamam</string>
     <string name="strength">Güç: %1$d</string>

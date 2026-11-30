@@ -34,6 +34,7 @@
     <string name="documents">المستندات</string>
     <string name="camera">الكاميرا</string>
     <string name="set_as_default">تعيين كافتراضي</string>
+    <string name="clear_default">مسح الإعداد الافتراضي</string>
     <string name="info">معلومات</string>
     <string name="ok">موافق</string>
     <string name="strength">القوة: %1$d</string>

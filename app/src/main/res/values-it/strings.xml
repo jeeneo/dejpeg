@@ -31,6 +31,7 @@
     <string name="documents">Documenti</string>
     <string name="camera">Fotocamera</string>
     <string name="set_as_default">Imposta come predefinito</string>
+    <string name="clear_default">Cancella predefinito</string>
     <string name="info">Informazioni</string>
     <string name="ok">OK</string>
     <string name="strength">Intensità: %1$d</string>

@@ -29,6 +29,7 @@
     <string name="documents">文件</string>
     <string name="camera">相机</string>
     <string name="set_as_default">设为默认</string>
+    <string name="clear_default">清除默认值</string>
     <string name="info">信息</string>
     <string name="ok">好</string>
     <string name="strength">强度：%1$d</string>

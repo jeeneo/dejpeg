@@ -35,8 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,11 @@ fun ExpandableHorizontalFloatingToolbar(
     expandedContent: @Composable ColumnScope.() -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val maxExpandedContentHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val maxExpandedContentHeight = with(density) {
+        (windowInfo.containerSize.height * 0.5f).toDp()
+    }
     val layoutDirection = LocalLayoutDirection.current
     val shadowElevationDp by animateDpAsState(
         targetValue = if (expanded) expandedShadowElevation else collapsedShadowElevation,
