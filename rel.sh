@@ -57,7 +57,7 @@ fi
 
 SEVENZ=$(command -v 7zz || command -v 7z || command -v 7za) || { echo "7z exec not found" >&2; exit 1; }
 rm -f "$ONNX_RELEASE_FILE"
-(cd "$ONNX_RELEASE_DIR" && "$SEVENZ" a-mx=9  "${ONNX_RELEASE_FILE##*/}" "${onnx_release_files[@]##*/}" >/dev/null) || { echo "failed to create $ONNX_RELEASE_FILE" >&2; exit 1; }
+(cd "$ONNX_RELEASE_DIR" && "$SEVENZ" a -mx=9  "${ONNX_RELEASE_FILE##*/}" "${onnx_release_files[@]##*/}" >/dev/null) || { echo "failed to create $ONNX_RELEASE_FILE" >&2; exit 1; }
 
 echo "creating release ($TAG)"
 RELEASE_ID=$(curl -sf -X POST "$API" \
