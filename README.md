@@ -1,4 +1,4 @@
-<img src="fastlane/assets/logo/dejpeg_logo_circle.svg" height="72" >
+<img src="fastlane/assets/logo/dejpeg_logo-round.svg" height="72" >
 
 <br>
 <div>

@@ -5,7 +5,7 @@
    width="200"
    height="200"
    id="svg1"
-   sodipodi:docname="dejpeg_logo_drawable.svg"
+   sodipodi:docname="dejpeg_logo.svg"
    inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -21,9 +21,9 @@
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#505050"
      showgrid="false"
-     inkscape:zoom="3.7024414"
-     inkscape:cx="108.8471"
-     inkscape:cy="117.08491"
+     inkscape:zoom="3.1903496"
+     inkscape:cx="96.854588"
+     inkscape:cy="73.18947"
      inkscape:window-width="1920"
      inkscape:window-height="1115"
      inkscape:window-x="0"
@@ -39,15 +39,11 @@
 		.s0 { fill: #D5D5D5 } 
 		.s1 { fill: #0F0F0F } 
 	</style>
-  <rect
-     style="display:inline;fill:#0f0f0f;fill-opacity:1;stroke-width:0.503668"
+  <path
      id="rect6"
-     width="199.89404"
-     height="199.89404"
-     x="0.10595609"
-     y="0"
-     rx="1.3333333"
-     ry="1.3333333" />
+     style="display:inline;fill:#0f0f0f;stroke-width:0.503668"
+     d="M 0,0 H 200 V 200 H 0 Z"
+     sodipodi:nodetypes="ccccc" />
   <g
      id="g2"
      style="display:inline;fill:#d5d5d5;fill-opacity:1"
@@ -62,7 +58,8 @@
        fill-rule="evenodd"
        class="s0"
        d="m 619.7708,530.65567 c -17.78217,0 -32.16053,-14.37278 -32.16053,-32.16052 0,-17.78214 14.37836,-32.16052 32.16053,-32.16052 17.78772,0 32.1661,14.37838 32.1661,32.16052 0,17.78774 -14.37838,32.16052 -32.1661,32.16052 z"
-       style="display:inline;fill:#d5d5d5;fill-opacity:1;stroke-width:0.557084" />
+       style="display:inline;fill:#d5d5d5;fill-opacity:1;stroke-width:0.557084"
+       inkscape:label="dot" />
   </g>
   <path
      id="path4"
@@ -70,5 +67,6 @@
      d="m 136.0743,112.56674 -31.48383,31.48382 c -5.088158,5.08815 -13.337698,5.08815 -18.425863,-1e-5 L 54.676488,112.56241 c -5.088165,-5.08817 -13.337709,-5.08817 -18.425864,0 -17.06857,16.80728 -50.33695,51.24066 -50.33695,51.24066 l 0.355365,50.73088 H 205.56125 v -50.38327 c 0,0 -33.95657,-34.47942 -51.06109,-51.58394 -5.08816,-5.08817 -13.33771,-5.08817 -18.42586,0 z"
      style="display:inline;fill:#d5d5d5;fill-opacity:1;stroke-width:0.305379"
      display="block"
-     sodipodi:nodetypes="sssssccccss" />
+     sodipodi:nodetypes="sssssccccss"
+     inkscape:label="white" />
 </svg>
