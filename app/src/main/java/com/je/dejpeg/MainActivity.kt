@@ -62,6 +62,7 @@ import com.je.dejpeg.ui.settings.SettingsViewModel
 import com.je.dejpeg.ui.view.ImageMode
 import com.je.dejpeg.ui.view.ImageScreen
 import com.je.dejpeg.utils.ModelManager
+import kotlin.system.exitProcess
 
 class App : Application() {
     companion object {
@@ -96,7 +97,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        val modelManager = ModelManager.get(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
@@ -157,6 +157,11 @@ class MainActivity : ComponentActivity() {
             Log.w("MainActivity", "Failed to persist read permission for $uri", e)
         }
         imageRepository.addSharedUri(uri)
+    }
+
+    fun handleFinishApp() {
+        finishAndRemoveTask()
+        exitProcess(0)
     }
 }
 
@@ -228,7 +233,6 @@ fun ScreenController() {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     },
-                    isActive = true,
                     initialSharedUris = sharedUris
                 )
             }

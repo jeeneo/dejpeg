@@ -35,16 +35,13 @@ class AppPreferences {
         const val KEY_HAPTIC_FEEDBACK_ENABLED = "haptics_enabled"
         const val KEY_SWAP_SWIPE_ACTIONS = "swap_swipe_actions"
         const val KEY_PARALLEL_CHUNKS = "parallel_chunks"
-
         const val KEY_CHUNK_SIZE = "chunk_size"
         const val KEY_OVERLAP_SIZE = "overlap_size"
         const val KEY_ONNX_DEVICE_THREADS = "onnx_device_threads"
-
         const val KEY_USE_GPU = "use_gpu"
         const val KEY_FBCNN_STRENGTH = "fbcnn_strength"
         const val KEY_ACTIVE_MODEL = "active_model"
         const val KEY_ACTIVE_MODEL_TYPE = "active_model_type"
-        const val KEY_STARTER_MODEL_EXTRACTED = "starter_models_extracted"
         const val KEY_BRISQUE_COARSE_STEP = "brisque_coarse_step"
         const val KEY_BRISQUE_FINE_STEP = "brisque_fine_step"
         const val KEY_BRISQUE_FINE_RANGE = "brisque_fine_range"

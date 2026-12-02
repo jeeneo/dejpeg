@@ -9,7 +9,9 @@ package com.je.dejpeg.ui.processing
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import androidx.activity.compose.PredictiveBackHandler
+import android.util.Log
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -60,12 +62,14 @@ import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,8 +87,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.je.dejpeg.MainActivity
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
 import com.je.dejpeg.data.HapticPatterns
@@ -95,12 +101,24 @@ import com.je.dejpeg.ui.components.CornerRole
 import com.je.dejpeg.ui.components.GroupedListSpacing
 import com.je.dejpeg.ui.components.PreparingShareDialog
 import com.je.dejpeg.ui.components.ScreenHorizontalPadding
+import com.je.dejpeg.ui.components.SnackbarController
+import com.je.dejpeg.ui.components.SnackbarDuration
+import com.je.dejpeg.ui.components.SnackbarEvents
 import com.je.dejpeg.ui.components.segmentedListShapes
 import com.je.dejpeg.ui.settings.ActiveModel
 import com.je.dejpeg.ui.settings.SettingsViewModel
 import com.je.dejpeg.ui.view.ImageMode
 import com.je.dejpeg.utils.ModelType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+
+private val exitCheckScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 @Composable
 fun ProcessingScreen(
@@ -108,7 +126,6 @@ fun ProcessingScreen(
     settingsViewModel: SettingsViewModel,
     onOpenImage: (ImageMode) -> Unit = {},
     onNavigateToBrisque: (String) -> Unit = {},
-    isActive: Boolean = true,
     initialSharedUris: List<Uri> = emptyList(),
 ) {
     val images by processingViewModel.images.collectAsStateWithLifecycle()
@@ -123,9 +140,19 @@ fun ProcessingScreen(
     val fbcnnStrength by settingsViewModel.fbcnnStrength.collectAsStateWithLifecycle()
     val activeModel by settingsViewModel.activeModel.collectAsStateWithLifecycle()
     val oidnInputScale by settingsViewModel.oidnInputScale.collectAsStateWithLifecycle()
-    val isSelectionMode = selectedImageIds.isNotEmpty()
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { processingViewModel.setAppVisible(true) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { processingViewModel.setAppVisible(false) }
+    var exitApp by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val processLifecycle = ProcessLifecycleOwner.get().lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> processingViewModel.setAppVisible(true)
+                Lifecycle.Event.ON_STOP -> processingViewModel.setAppVisible(false)
+                else -> Unit
+            }
+        }
+        processLifecycle.addObserver(observer)
+        onDispose { processLifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(initialSharedUris) { processingViewModel.onSharedUris(initialSharedUris) }
     val pickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -134,14 +161,41 @@ fun ProcessingScreen(
     }
     LaunchedEffect(pickerLauncher) {
         processingViewModel.pickerRequests.collect { source ->
-            processingViewModel.pickerIntent(source)
-                .onSuccess { intent -> pickerLauncher.launch(intent) }
-                .onFailure { error -> processingViewModel.onPickerLaunchFailed(error) }
+            processingViewModel.pickerIntent(source).onSuccess { pickerLauncher.launch(it) }
+                .onFailure { processingViewModel.onPickerLaunchFailed(it) }
         }
     }
-    PredictiveBackHandler(enabled = isActive && isSelectionMode) { progress ->
-        progress.collect { }
-        processingViewModel.clearSelection()
+    val isSelectionMode = selectedImageIds.isNotEmpty()
+    BackHandler(enabled = isSelectionMode) { processingViewModel.clearSelection() }
+    val activity = LocalActivity.current as? MainActivity
+    val scope = rememberCoroutineScope()
+    BackHandler(enabled = !exitApp) {
+        exitApp = true
+        scope.launch {
+            SnackbarController.pushEvent(
+                SnackbarEvents.MessageEvent(
+                    message = "Press back again to exit", duration = SnackbarDuration.Short
+                )
+            )
+        }
+        exitCheckScope.launch {
+            val backgrounded = withTimeoutOrNull(3_000.milliseconds) {
+                ProcessLifecycleOwner.get().lifecycle.currentStateFlow.first {
+                        !it.isAtLeast(
+                            Lifecycle.State.STARTED
+                        )
+                    }
+            } != null
+
+            if (backgrounded) {
+                Log.i("Exiting", "Killing app")
+                processingViewModel.cancelProcessing()
+                activity?.handleFinishApp()
+            } else {
+                Log.i("Exiting", "Not exited within 3 seconds")
+                exitApp = false
+            }
+        }
     }
     val currentOnOpenImage by rememberUpdatedState(onOpenImage)
     val currentOnNavigateToBrisque by rememberUpdatedState(onNavigateToBrisque)
