@@ -9,6 +9,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -47,6 +50,10 @@ private val ToolbarToFabGap: Dp = 8.dp
 private val ExpandedContentPadding: Dp = 10.dp
 private val ScrollableContentCornerRadius: Dp = 16.dp
 
+private const val BackScaleX = 0.10f   // shrinks to 90% width at full progress
+private const val BackScaleY = 0.10f   // shrinks to 90% height
+private val BackTransformOrigin = TransformOrigin(0.5f, 1f) // anchor bottom-center
+
 /**
  * A [androidx.compose.material3.HorizontalFloatingToolbar] custom variant whose container
  * height follows its content instead of being pinned to [FloatingToolbarDefaults.ContainerSize].
@@ -54,6 +61,7 @@ private val ScrollableContentCornerRadius: Dp = 16.dp
 @Composable
 fun ExpandableHorizontalFloatingToolbar(
     modifier: Modifier = Modifier,
+    backProgress: () -> Float = { 0f },
     floatingActionButton: @Composable () -> Unit,
     contentPadding: PaddingValues = FloatingToolbarDefaults.ContentPadding,
     colors: FloatingToolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
@@ -86,7 +94,8 @@ fun ExpandableHorizontalFloatingToolbar(
                         animationSpec = FloatingToolbarDefaults.animationSpec(),
                         alignment = Alignment.BottomStart,
                     )
-                    .background(color = colors.toolbarContainerColor),
+                    .background(color = colors.toolbarContainerColor)
+                    .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 CompositionLocalProvider(LocalContentColor provides colors.toolbarContentColor) {
                     if (expanded) {
@@ -170,6 +179,10 @@ fun ExpandableHorizontalFloatingToolbar(
                 this.shape = shape
                 clip = true
                 this.shadowElevation = shadowElevationDp.toPx()
+                val p = backProgress()
+                scaleX = 1f - p * BackScaleX
+                scaleY = 1f - p * BackScaleY
+                transformOrigin = BackTransformOrigin
             }
             fabPlaceable.placeRelative(x = fabX, y = fabY)
         }

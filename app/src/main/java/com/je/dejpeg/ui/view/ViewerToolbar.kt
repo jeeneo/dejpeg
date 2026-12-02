@@ -7,7 +7,8 @@
 
 package com.je.dejpeg.ui.view
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +80,8 @@ import com.je.dejpeg.ui.components.MorphButton
 import com.je.dejpeg.ui.components.SaveImageDialog
 import com.je.dejpeg.ui.components.ScreenHorizontalPadding
 import com.je.dejpeg.ui.components.segmentedListShapes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -99,6 +103,7 @@ fun ViewerToolbar(
     var barExpanded by remember { mutableStateOf(false) }
     var formatMenuExpanded by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val chevronRotation by animateFloatAsState(
         targetValue = if (barExpanded) -180f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -113,7 +118,18 @@ fun ViewerToolbar(
         barExpanded = false
         formatMenuExpanded = false
     }
-    BackHandler(enabled = barExpanded) { collapse() }
+    val fastFloat = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val backProgress = remember { Animatable(0f) }
+    PredictiveBackHandler(enabled = barExpanded) { progress ->
+        try {
+            progress.collect { event -> backProgress.snapTo(event.progress) }
+            collapse()
+            scope.launch { backProgress.animateTo(0f, fastFloat) }
+        } catch (e: CancellationException) {
+            scope.launch { backProgress.animateTo(0f, fastFloat) }
+            throw e
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -133,6 +149,7 @@ fun ViewerToolbar(
         }
         ExpandableHorizontalFloatingToolbar(
             modifier = Modifier.padding(horizontal = ScreenHorizontalPadding),
+            backProgress = { backProgress.value },
             expanded = barExpanded,
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
             content = {

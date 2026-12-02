@@ -6,12 +6,13 @@
 package com.je.dejpeg.ui.processing
 
 import android.annotation.SuppressLint
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
@@ -102,6 +103,7 @@ import com.je.dejpeg.ui.settings.ModeSettingsDialog
 import com.je.dejpeg.ui.settings.ModelInfoSheet
 import com.je.dejpeg.ui.settings.SettingsViewModel
 import com.je.dejpeg.utils.ModelManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -131,8 +133,17 @@ fun BottomBar(
     LaunchedEffect(barExpanded, activeModelOffset) {
         if (barExpanded) modelListScrollState.scrollTo(activeModelOffset)
     }
-    BackHandler(enabled = barExpanded) {
-        barExpanded = false
+    val fastFloat = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val backProgress = remember { Animatable(0f) }
+    PredictiveBackHandler(enabled = barExpanded) { progress ->
+        try {
+            progress.collect { event -> backProgress.snapTo(event.progress) }
+            barExpanded = false
+            scope.launch { backProgress.animateTo(0f, fastFloat) }
+        } catch (e: CancellationException) {
+            scope.launch { backProgress.animateTo(0f, fastFloat) }
+            throw e
+        }
     }
     var showModeSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
@@ -184,7 +195,6 @@ fun BottomBar(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "menu_chevron",
     )
-    val fastFloat = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val fastOffset = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
     val onPrimary: () -> Unit = {
         if (isProcessing) processingViewModel.requestCancelAll()
@@ -210,6 +220,7 @@ fun BottomBar(
             )
         }
         ExpandableHorizontalFloatingToolbar(
+            backProgress = { backProgress.value },
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
             expanded = barExpanded,
             content = {
