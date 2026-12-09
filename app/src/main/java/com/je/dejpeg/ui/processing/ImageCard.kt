@@ -8,8 +8,12 @@
 package com.je.dejpeg.ui.processing
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -260,8 +264,15 @@ fun ImageCard(
                         )
                     }
                 }
-            })
+            },
+        )
     }
+}
+
+private const val GapMS = 250L
+private class StatusChipSwitchTimer {
+    var lastChangeMillis = 0L
+    var lastPhase: Any? = null
 }
 
 @Composable
@@ -307,19 +318,38 @@ private fun ImageCardStatusChip(
     }
     val fastFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fastOffset = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+    val target = visible to label
+    val phase: Any = when {
+        state !is CardState.Processing -> state
+        status is ImageStatus.Running -> if (status.creatingGPU) "running_gpu" else "running"
+        else -> status
+    }
+    val switchTimer = remember { StatusChipSwitchTimer() }
+    val animateSwitch = remember(target, phase) {
+        val now = System.currentTimeMillis()
+        val gap = now - switchTimer.lastChangeMillis
+        val phaseChanged = phase != switchTimer.lastPhase
+        switchTimer.lastChangeMillis = now
+        switchTimer.lastPhase = phase
+        phaseChanged || gap >= GapMS
+    }
     AnimatedContent(
-        targetState = visible to label,
+        targetState = target,
         transitionSpec = {
-            fadeIn(fastFloat) + slideInVertically(fastOffset) { it / 2 } togetherWith fadeOut(
-                fastFloat
-            ) + slideOutVertically(fastOffset) { -it / 2 }
+            if (animateSwitch) {
+                fadeIn(fastFloat) + slideInVertically(fastOffset) { it / 2 } togetherWith fadeOut(
+                    fastFloat
+                ) + slideOutVertically(fastOffset) { -it / 2 }
+            } else {
+                (EnterTransition.None togetherWith ExitTransition.None).using(
+                    SizeTransform(clip = false) { _, _ -> snap() })
+            }
         },
         label = "status_chip",
     ) { (show, text) ->
         if (show) {
             Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = containerColor
+                shape = RoundedCornerShape(32.dp), color = containerColor
             ) {
                 Text(
                     text,
@@ -441,8 +471,7 @@ private fun ImageCardSplitButton(
                         }
                     }
 
-                    CardState.Complete, CardState.Idle, CardState.Stale,
-                    CardState.Cancelled, CardState.Failed -> {
+                    CardState.Complete, CardState.Idle, CardState.Stale, CardState.Cancelled, CardState.Failed -> {
                         val icon = when (state) {
                             CardState.Complete -> Icons.Rounded.Save
                             else -> Icons.Rounded.PlayArrow
@@ -489,8 +518,7 @@ private fun ImageCardSplitButton(
                         )
                     }
 
-                    CardState.Complete, CardState.Idle, CardState.Stale,
-                    CardState.Cancelled, CardState.Failed -> {
+                    CardState.Complete, CardState.Idle, CardState.Stale, CardState.Cancelled, CardState.Failed -> {
                         val chevronRotation by animateFloatAsState(
                             targetValue = if (menuExpanded) 0f else -90f,
                             animationSpec = fastSpatialSpec,

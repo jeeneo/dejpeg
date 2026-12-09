@@ -215,9 +215,7 @@ class ProcessingViewModel(
 
     val defaultImageSource: StateFlow<ImportSource?> =
         preferenceState(AppPreferences.KEY_DEFAULT_IMAGE_SOURCE, ::readDefaultImageSource)
-
-    private var isAppVisible = false
-
+    private var isAppVisible = true
     private val ownedImageIds = mutableSetOf<String>()
     private var ownsService = false
 
@@ -406,8 +404,9 @@ class ProcessingViewModel(
                 return@launch
             }
             val gpuModel = settingsViewModel.activeModel.value.modelName?.takeIf {
-                mode == ModelType.LITERT && settingsViewModel.useGPU.value &&
-                        !ModelManager.forcesCpu(it)
+                mode == ModelType.LITERT && settingsViewModel.useGPU.value && !ModelManager.forcesCpu(
+                    it
+                )
             }
             if (gpuModel != null && !ModelManager.gpuCacheExists(appContext, gpuModel)) {
                 setStatus(image.id, ImageStatus.Running(creatingGPU = true))
@@ -619,8 +618,7 @@ class ProcessingViewModel(
         imageRepository.images.update { list ->
             list.map { image ->
                 if (image.hasOutput) image.copy(
-                    isOutputStale = true,
-                    hasBeenViewed = false
+                    isOutputStale = true, hasBeenViewed = false
                 ) else image
             }
         }
@@ -731,11 +729,7 @@ class ProcessingViewModel(
         val validIds = ids.filter { imageRepository.getImageById(it)?.hasOutput == true }
         return validIds.isNotEmpty() && if (validIds.size > 1) {
             saveImages(
-                validIds,
-                null,
-                overwrite = false,
-                removeAfter = removeAfter,
-                options = options
+                validIds, null, overwrite = false, removeAfter = removeAfter, options = options
             )
             false
         } else if (appPreferences.loadShowSaveDialog()) {
@@ -836,10 +830,7 @@ class ProcessingViewModel(
         viewModelScope.launch {
             try {
                 val outcome = gallerySaver.saveAll(
-                    imageIds,
-                    baseFilename,
-                    overwrite,
-                    options
+                    imageIds, baseFilename, overwrite, options
                 ) { done, total ->
                     _saveState.value = SaveState.Saving(done, total)
                 }

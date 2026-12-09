@@ -192,7 +192,7 @@ fun ProcessingScreen(
                 processingViewModel.cancelProcessing()
                 activity?.handleFinishApp()
             } else {
-                Log.i("Exiting", "Not exited within 3 seconds")
+                Log.i("Exiting", "Not backgrounded within 3 seconds")
                 exitApp = false
             }
         }
