@@ -1,7 +1,5 @@
-<p>写真から圧縮アーティファクトとノイズを除去します</p>
+<p>画像の圧縮アーティファクト除去とノイズ低減を行う、Android 向けのオフラインアプリ</p>
 
-<p>オフラインで処理（インターネット接続不要）</p>
+<p><strong>長時間の実行により端末が高温になることがあります。端末の温度に注意してください</strong></p>
 
-<p>モデル：FBCNN（圧縮除去）、SCUNet（ノイズ除去）、RMBG・U2NETP（背景除去）</p>
-
-<p>モデル一覧は<a href="https://codeberg.org/dryerlint/dejpeg/src/branch/main/models">こちら</a></p>
+<p><em>注：v5 で ONNX モデルは非推奨となり、より小さく高速な <code>.tflite</code>（LiteRT）モデルに置き換わりました</em></p>

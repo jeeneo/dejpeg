@@ -1,7 +1,5 @@
-<p>Fotoğraflardaki sıkıştırma ve gürültüyü giderir</p>
+<p>Android için sıkıştırma artefaktlarını gideren ve gürültüyü azaltan çevrimdışı uygulama</p>
 
-<p>Çevrimdışı işlenir (İNTERNET izni yok)</p>
+<p><strong>Uzun süre çalıştırmak cihazınızın ısınmasına neden olabilir; lütfen cihaz sıcaklığını takip edin</strong></p>
 
-<p>Modeller: FBCNN (sıkıştırma), SCUNet (gürültü), RMBG ve U2NETP (arka plan kaldırma)</p>
-
-<p>Model listesi <a href="https://codeberg.org/dryerlint/dejpeg/src/branch/main/models">burada</a> mevcuttur</p>
+<p><em>Not: v5'te ONNX modelleri, daha küçük ve daha hızlı olan <code>.tflite</code> (LiteRT) modelleri lehine kullanımdan kaldırılmıştır</em></p>

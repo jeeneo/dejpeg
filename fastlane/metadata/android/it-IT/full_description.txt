@@ -1,5 +1,5 @@
-<p>Rimuove la compressione e il rumore dalle foto</p>
+<p>Un'app Android offline per rimuovere gli artefatti di compressione e ridurre il rumore</p>
 
-<p>Elaborato offline (senza autorizzazione INTERNET) utilizzando modelli ONNX scaricabili disponibili <a href="https://codeberg.org/dryerlint/dejpeg/src/branch/main/models">qui</a></p>
+<p><strong>Un'esecuzione prolungata può surriscaldare il dispositivo: monitora la temperatura</strong></p>
 
-<p>Modelli: FBCNN (compressione), SCUNet (rumore), RMBG e U2NETP (rimozione dello sfondo)</p>
+<p><em>Nota: nella v5 i modelli ONNX sono stati deprecati in favore dei modelli <code>.tflite</code> (LiteRT), più piccoli e veloci</em></p>

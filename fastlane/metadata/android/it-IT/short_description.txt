@@ -1,1 +1,1 @@
-Strumento offline per la compressione delle immagini e la rimozione del rumore
+Rimozione offline di compressione e rumore dalle immagini

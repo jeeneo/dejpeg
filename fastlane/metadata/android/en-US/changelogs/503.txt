@@ -1,4 +1,0 @@
-Fixed bug in import-output
-Fixed bar clipping in landscape
-Added IS-Net background removal
-Small UI tweaks

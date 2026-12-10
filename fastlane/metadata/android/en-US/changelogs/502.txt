@@ -1,5 +1,0 @@
-App redesign
-
-Breaking changes:
-- ONNX models are no longer supported
-- Preference keys have been reset

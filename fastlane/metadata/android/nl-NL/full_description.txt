@@ -1,7 +1,5 @@
-<p>Verwijdert compressie en ruis uit foto's</p>
+<p>Een offline Android-app om compressie-artefacten te verwijderen en ruis te verminderen</p>
 
-<p>Verwerkt offline (geen INTERNET-toestemming)</p>
+<p><strong>Langdurig gebruik kan ervoor zorgen dat je apparaat heet wordt; houd de temperatuur van je apparaat in de gaten</strong></p>
 
-<p>Modellen: FBCNN (compressie), SCUNet (ruis), RMBG & U2NETP (achtergrondverwijdering)</p>
-
-<p>Modellenlijst beschikbaar <a href="https://codeberg.org/dryerlint/dejpeg/src/branch/main/models">hier</a></p>
+<p><em>Opmerking: ONNX-modellen zijn in v5 verouderd ten gunste van <code>.tflite</code>-modellen (LiteRT), die kleiner en sneller zijn</em></p>
