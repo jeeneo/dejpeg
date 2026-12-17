@@ -169,7 +169,7 @@ fun ProcessingScreen(
     BackHandler(enabled = isSelectionMode) { processingViewModel.clearSelection() }
     val activity = LocalActivity.current as? MainActivity
     val scope = rememberCoroutineScope()
-    BackHandler(enabled = !exitApp) {
+    BackHandler(enabled = !exitApp && !isSelectionMode) {
         exitApp = true
         scope.launch {
             SnackbarController.pushEvent(
