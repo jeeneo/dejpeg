@@ -38,12 +38,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -83,10 +79,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.test.check_circle
+import com.example.test.info_i
+import com.example.test.stop
+import com.example.test.tune
 import com.je.dejpeg.App
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
 import com.je.dejpeg.data.HapticPatterns
+import com.je.dejpeg.data.icons.add
+import com.je.dejpeg.data.icons.delete_forever
+import com.je.dejpeg.data.icons.download_2
+import com.je.dejpeg.data.icons.download_for_offline
+import com.je.dejpeg.data.icons.keyboard_arrow_down
+import com.je.dejpeg.data.icons.play_arrow
+import com.je.dejpeg.data.icons.settings
 import com.je.dejpeg.ui.components.CardWrapper
 import com.je.dejpeg.ui.components.ExpandableHorizontalFloatingToolbar
 import com.je.dejpeg.ui.components.GroupedListSpacing
@@ -264,7 +271,7 @@ fun BottomBar(
                         barExpanded = !barExpanded
                     }) {
                         Icon(
-                            Icons.Rounded.KeyboardArrowDown,
+                            imageVector = keyboard_arrow_down,
                             contentDescription = stringResource(R.string.model_options),
                             modifier = Modifier.rotate(chevronRotation),
                         )
@@ -295,7 +302,7 @@ fun BottomBar(
                                             }
                                             null
                                         },
-                                        icon = Icons.Rounded.Info,
+                                        imageVector = info_i,
                                         iconTint = MaterialTheme.colorScheme.tertiary,
                                     ),
                                     left = SwipeSide(
@@ -319,7 +326,7 @@ fun BottomBar(
                                                 }
                                             }
                                         },
-                                        icon = Icons.Rounded.Delete,
+                                        imageVector = delete_forever,
                                         iconTint = MaterialTheme.colorScheme.error,
                                     ),
                                     swap = swapSwipeActions,
@@ -355,7 +362,10 @@ fun BottomBar(
                                         ),
                                     ) {
                                         if (isActive) {
-                                            Icon(Icons.Rounded.Check, contentDescription = null)
+                                            Icon(
+                                                imageVector = check_circle,
+                                                contentDescription = null
+                                            )
                                         }
                                         Text(
                                             modelName,
@@ -384,7 +394,7 @@ fun BottomBar(
                                             }, modifier = Modifier.size(32.dp)
                                         ) {
                                             Icon(
-                                                Icons.Rounded.Delete,
+                                                imageVector = delete_forever,
                                                 contentDescription = stringResource(R.string.delete),
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(21.dp)
@@ -398,7 +408,7 @@ fun BottomBar(
                                                 }, modifier = Modifier.size(32.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.Info,
+                                                    com.je.dejpeg.data.icons.info,
                                                     contentDescription = stringResource(R.string.info),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(21.dp)
@@ -431,7 +441,7 @@ fun BottomBar(
                             verticalArrangement = Arrangement.spacedBy(GroupedListSpacing),
                         ) {
                             MenuItem(
-                                icon = Icons.Rounded.Add,
+                                imageVector = add,
                                 label = stringResource(R.string.import_model_text),
                                 shapes = firstOfPair
                             ) {
@@ -439,7 +449,7 @@ fun BottomBar(
                                 openModelPicker()
                             }
                             MenuItem(
-                                icon = Icons.Rounded.Download,
+                                imageVector = download_2,
                                 label = stringResource(R.string.download),
                                 shapes = lastOfPair
                             ) {
@@ -454,7 +464,7 @@ fun BottomBar(
                         ) {
                             if (canModel) {
                                 MenuItem(
-                                    icon = Icons.Rounded.Tune,
+                                    imageVector = tune,
                                     label = stringResource(R.string.model_options),
                                     shapes = firstOfPair
                                 ) {
@@ -463,7 +473,7 @@ fun BottomBar(
                                 }
                             }
                             MenuItem(
-                                icon = Icons.Rounded.Settings,
+                                imageVector = settings,
                                 label = stringResource(R.string.settings),
                                 shapes = settingsShapes
                             ) {
@@ -474,7 +484,7 @@ fun BottomBar(
                     }
                 } else {
                     MenuItem(
-                        icon = Icons.Rounded.Add,
+                        imageVector = add,
                         label = stringResource(R.string.import_model_text),
                         shapes = firstOfPair
                     ) {
@@ -483,7 +493,7 @@ fun BottomBar(
                     }
                     Spacer(Modifier.height(GroupedListSpacing))
                     MenuItem(
-                        icon = Icons.Rounded.Download,
+                        imageVector = download_2,
                         label = stringResource(R.string.download),
                         shapes = lastOfPair
                     ) {
@@ -494,7 +504,7 @@ fun BottomBar(
                     Spacer(Modifier.height(ListSectionSpacing))
                     if (canModel) {
                         MenuItem(
-                            icon = Icons.Rounded.Tune,
+                            imageVector = tune,
                             label = stringResource(R.string.model_options),
                             shapes = firstOfPair
                         ) {
@@ -504,7 +514,7 @@ fun BottomBar(
                         Spacer(Modifier.height(GroupedListSpacing))
                     }
                     MenuItem(
-                        icon = Icons.Rounded.Settings,
+                        imageVector = settings,
                         label = stringResource(R.string.settings),
                         shapes = settingsShapes
                     ) {
@@ -610,7 +620,7 @@ private val WideMenuBreakpoint = 460.dp
 @Composable
 private fun MenuItem(
     modifier: Modifier = Modifier,
-    icon: ImageVector,
+    imageVector: ImageVector,
     label: String,
     shapes: ListItemShapes,
     onClick: () -> Unit,
@@ -628,7 +638,7 @@ private fun MenuItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ListSectionSpacing),
         ) {
-            Icon(icon, contentDescription = null)
+            Icon(imageVector, contentDescription = null)
             Text(
                 label,
                 style = MaterialTheme.typography.labelLarge,
@@ -644,7 +654,7 @@ private fun MenuItem(
 private fun ButtonContent(processing: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            imageVector = if (processing) Icons.Rounded.Close else Icons.Rounded.PlayArrow,
+            imageVector = if (processing) stop else play_arrow,
             contentDescription = null,
         )
         Spacer(Modifier.width(5.dp))

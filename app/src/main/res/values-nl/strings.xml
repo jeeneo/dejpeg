@@ -26,7 +26,7 @@
     <string name="share_image">Delen</string>
     <string name="gallery">Galerij</string>
     <string name="media_picker">Fotokiezer</string>
-    <string name="documents">Documenten</string>
+    <string name="file_picker">Documenten</string>
     <string name="camera">Camera</string>
     <string name="set_as_default">Als standaard instellen</string>
     <string name="clear_default">Standaardwaarde wissen</string>

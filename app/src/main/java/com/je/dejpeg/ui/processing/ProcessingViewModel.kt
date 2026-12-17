@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class ImportSource(val preferenceValue: String) {
-    Gallery("gallery"), Internal("internal"), Documents("documents"), Camera("camera");
+    Gallery("gallery"), Internal("internal"), FilePicker("documents"), Camera("camera");
 
     companion object {
         fun fromPreference(value: String?): ImportSource? =
@@ -298,7 +298,7 @@ class ProcessingViewModel(
     fun pickerIntent(source: ImportSource): Result<Intent> = when (source) {
         ImportSource.Gallery -> Result.success(ImagePickerHelper.galleryIntent())
         ImportSource.Internal -> Result.success(ImagePickerHelper.internalPhotoPickerIntent())
-        ImportSource.Documents -> Result.success(ImagePickerHelper.documentsPickerIntent())
+        ImportSource.FilePicker -> Result.success(ImagePickerHelper.documentsPickerIntent())
         ImportSource.Camera -> ImagePickerHelper.cameraIntent(appContext)
             .onSuccess { (_, uri) -> savedStateHandle[KEY_CAMERA_PHOTO_URI] = uri.toString() }
             .map { (intent, _) -> intent }

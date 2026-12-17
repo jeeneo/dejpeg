@@ -66,7 +66,7 @@ private val SwipeVelocityThreshold = 125.dp
 
 data class SwipeSide(
     val action: () -> (() -> Unit)?,
-    val icon: ImageVector,
+    val imageVector: ImageVector,
     val iconTint: Color,
 )
 
@@ -206,9 +206,9 @@ fun CardWrapper(
 ) {
     val leftAction = config.resolvedRight.action
     val rightAction = config.resolvedLeft.action
-    val leftIcon = config.resolvedRight.icon
+    val leftIcon = config.resolvedRight.imageVector
     val leftIconTint = config.resolvedRight.iconTint
-    val rightIcon = config.resolvedLeft.icon
+    val rightIcon = config.resolvedLeft.imageVector
     val rightIconTint = config.resolvedLeft.iconTint
 
     val currentOnSwipeLeft by rememberUpdatedState(leftAction)

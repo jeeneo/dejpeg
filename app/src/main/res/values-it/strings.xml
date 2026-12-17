@@ -27,7 +27,7 @@
     <string name="share_image">Condividi</string>
     <string name="gallery">Galleria</string>
     <string name="media_picker">Selettore foto</string>
-    <string name="documents">Documenti</string>
+    <string name="file_picker">Documenti</string>
     <string name="camera">Fotocamera</string>
     <string name="set_as_default">Imposta come predefinito</string>
     <string name="clear_default">Cancella predefinito</string>

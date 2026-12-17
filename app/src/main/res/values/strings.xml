@@ -38,7 +38,7 @@
     <string name="media_picker">Photo picker</string>
     <string name="camera">Camera</string>
     <string name="gallery">Gallery</string>
-    <string name="documents">Documents</string>
+    <string name="file_picker">File picker</string>
     <string name="set_as_default">Set as default</string>
     <string name="clear_default">Clear default</string>
     <string name="info">Info</string>

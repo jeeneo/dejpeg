@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -241,7 +240,7 @@ private fun BatchOptions(
         shapes = segmentedListShapes(1, 1),
         onClick = { HapticPatterns.tap(); onSkipNextChange(!skipNext) },
         leadingContent = {
-            Checkbox(
+            AppCheckbox(
                 checked = skipNext,
                 onCheckedChange = { HapticPatterns.tap(); onSkipNextChange(it) },
                 modifier = Modifier.size(32.dp),

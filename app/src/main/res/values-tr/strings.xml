@@ -26,7 +26,7 @@
     <string name="share_image">Paylaş</string>
     <string name="gallery">Galeri</string>
     <string name="media_picker">Fotoğraf seçici</string>
-    <string name="documents">Belgeler</string>
+    <string name="file_picker">Belgeler</string>
     <string name="camera">Kamera</string>
     <string name="set_as_default">Varsayılan olarak ayarla</string>
     <string name="clear_default">Varsayılanı temizle</string>

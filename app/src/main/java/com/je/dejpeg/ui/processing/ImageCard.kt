@@ -34,16 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -74,11 +64,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.test.close
+import com.example.test.compare
+import com.example.test.stop
 import com.je.dejpeg.R
 import com.je.dejpeg.data.CardState
 import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.ImageItem
 import com.je.dejpeg.data.ImageStatus
+import com.je.dejpeg.data.icons.add_photo_alternate
+import com.je.dejpeg.data.icons.delete_forever
+import com.je.dejpeg.data.icons.keyboard_arrow_down
+import com.je.dejpeg.data.icons.play_arrow
+import com.je.dejpeg.data.icons.refresh
+import com.je.dejpeg.data.icons.save
 import com.je.dejpeg.ui.components.CardWrapper
 import com.je.dejpeg.ui.components.CornerRole
 import com.je.dejpeg.ui.components.GroupedListSpacing
@@ -138,12 +137,12 @@ fun ImageCard(
     val config = SwipeConfig(
         right = SwipeSide(
             action = positiveAction,
-            icon = if (image.hasOutput) Icons.Rounded.Save else Icons.Rounded.PlayArrow,
+            imageVector = if (image.hasOutput) save else play_arrow,
             iconTint = MaterialTheme.colorScheme.tertiary,
         ),
         left = SwipeSide(
             action = negativeAction,
-            icon = if (isProcessing) Icons.Rounded.Close else Icons.Rounded.Delete,
+            imageVector = if (isProcessing) close else delete_forever,
             iconTint = MaterialTheme.colorScheme.error,
         ),
         swap = swapSwipeActions,
@@ -240,6 +239,9 @@ fun ImageCard(
                             cardState = cardState,
                             onProcess = actions.onProcess,
                             onRemove = {
+                                // .... if its callsite relies on selection gating?
+                                // a source of a bug was if Process in SelectionBar didn't clear,
+                                // pressing wouldn't offer cancel but to save instead, because selection was still active
                                 if (isSelectionMode) {
                                     HapticPatterns.tap()
                                     actions.onRemoveSelection()
@@ -270,6 +272,7 @@ fun ImageCard(
 }
 
 private const val GapMS = 250L
+
 private class StatusChipSwitchTimer {
     var lastChangeMillis = 0L
     var lastPhase: Any? = null
@@ -473,8 +476,8 @@ private fun ImageCardSplitButton(
 
                     CardState.Complete, CardState.Idle, CardState.Stale, CardState.Cancelled, CardState.Failed -> {
                         val icon = when (state) {
-                            CardState.Complete -> Icons.Rounded.Save
-                            else -> Icons.Rounded.PlayArrow
+                            CardState.Complete -> save
+                            else -> play_arrow
                         }
                         val label = when (state) {
                             CardState.Stale -> stringResource(R.string.reprocess)
@@ -497,7 +500,7 @@ private fun ImageCardSplitButton(
                 checked = menuExpanded,
                 onCheckedChange = {
                     if (cardState is CardState.Processing) {
-                        onRemove()?.invoke()
+                        onRemove()?.invoke() // why does this only call remove, and only check if processing ....
                     } else {
                         HapticPatterns.tap()
                         menuExpanded = it
@@ -509,23 +512,30 @@ private fun ImageCardSplitButton(
                 ),
                 modifier = Modifier.height(36.dp),
             ) {
-                when (cardState) {
-                    is CardState.Processing -> {
+                AnimatedContent(
+                    targetState = cardState,
+                    contentKey = { it is CardState.Processing },
+                    transitionSpec = {
+                        fadeIn(fastSpatialSpec) + slideInVertically(fastOffsetSpec) { it / 2 } togetherWith fadeOut(
+                            fastSpatialSpec
+                        ) + slideOutVertically(fastOffsetSpec) { -it / 2 }
+                    },
+                    label = "trailing_button_content",
+                ) { state ->
+                    if (state is CardState.Processing) {
                         Icon(
-                            Icons.Rounded.Cancel,
+                            stop,
                             contentDescription = stringResource(R.string.cancel),
                             modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize)
                         )
-                    }
-
-                    CardState.Complete, CardState.Idle, CardState.Stale, CardState.Cancelled, CardState.Failed -> {
+                    } else if (state == CardState.Complete || state == CardState.Idle || state == CardState.Stale || state == CardState.Cancelled || state == CardState.Failed) {
                         val chevronRotation by animateFloatAsState(
                             targetValue = if (menuExpanded) 0f else -90f,
                             animationSpec = fastSpatialSpec,
                             label = "chevronRotation"
                         )
                         Icon(
-                            Icons.Rounded.KeyboardArrowDown,
+                            keyboard_arrow_down,
                             contentDescription = stringResource(R.string.more_options),
                             modifier = Modifier
                                 .size(SplitButtonDefaults.TrailingIconSize)
@@ -538,7 +548,7 @@ private fun ImageCardSplitButton(
                 if ((selectedCount > 1 && cardState !is CardState.Processing) || cardState == CardState.Stale) {
                     DropdownMenuItem(
                         text = { Text(saveLabel) },
-                        leadingIcon = { Icon(Icons.Rounded.Save, null) },
+                        leadingIcon = { Icon(save, null) },
                         onClick = {
                             HapticPatterns.tap()
                             menuExpanded = false
@@ -549,7 +559,7 @@ private fun ImageCardSplitButton(
                 if (cardState !is CardState.Processing) {
                     DropdownMenuItem(text = { Text(removeLabel) }, leadingIcon = {
                         Icon(
-                            Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error
+                            delete_forever, null, tint = MaterialTheme.colorScheme.error
                         )
                     }, onClick = {
                         menuExpanded = false
@@ -559,7 +569,7 @@ private fun ImageCardSplitButton(
                 }
                 if (cardState == CardState.Complete) {
                     DropdownMenuItem(text = { Text(reprocessLabel) }, leadingIcon = {
-                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(26.dp))
+                        Icon(refresh, null, modifier = Modifier.size(26.dp))
                     }, onClick = {
                         HapticPatterns.tap()
                         menuExpanded = false
@@ -571,7 +581,7 @@ private fun ImageCardSplitButton(
                 if (isCompareReady) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.compare)) },
-                        leadingIcon = { Icon(Icons.Rounded.SwapHoriz, null) },
+                        leadingIcon = { Icon(compare, null) },
                         onClick = {
                             HapticPatterns.tap()
                             menuExpanded = false
@@ -582,7 +592,7 @@ private fun ImageCardSplitButton(
                 if ((cardState == CardState.Complete || cardState == CardState.Stale) && selectedCount == 0) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.import_output)) },
-                        leadingIcon = { Icon(Icons.Rounded.AddPhotoAlternate, null) },
+                        leadingIcon = { Icon(add_photo_alternate, null) },
                         onClick = {
                             HapticPatterns.tap()
                             menuExpanded = false

@@ -25,7 +25,7 @@
     <string name="share_image">を共有</string>
     <string name="gallery">ギャラリー</string>
     <string name="media_picker">写真ピッカー</string>
-    <string name="documents">ドキュメント</string>
+    <string name="file_picker">ドキュメント</string>
     <string name="camera">カメラ</string>
     <string name="set_as_default">デフォルトに設定</string>
     <string name="clear_default">デフォルトをクリア</string>

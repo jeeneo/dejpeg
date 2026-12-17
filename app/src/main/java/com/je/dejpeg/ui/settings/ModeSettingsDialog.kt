@@ -32,16 +32,11 @@ fun ModeSettingsDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         selectedContainerColor = MaterialTheme.colorScheme.inversePrimary
     )
-    val modeName = when (modelType) {
-        ModelType.LITERT -> stringResource(R.string.settings_item_processing)
-        ModelType.ONNX -> stringResource(R.string.settings_item_onnx_processing)
-        ModelType.OIDN -> stringResource(R.string.oidn_settings)
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(ScreenHorizontalPadding),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        title = { Text(stringResource(R.string.mode_settings_title, modeName)) },
+        title = { Text(stringResource(R.string.model_options)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 when (modelType) {

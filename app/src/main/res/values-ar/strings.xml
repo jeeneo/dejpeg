@@ -30,7 +30,7 @@
     <string name="share_image">مشاركة</string>
     <string name="gallery">المعرض</string>
     <string name="media_picker">منتقي الصور</string>
-    <string name="documents">المستندات</string>
+    <string name="file_picker">المستندات</string>
     <string name="camera">الكاميرا</string>
     <string name="set_as_default">تعيين كافتراضي</string>
     <string name="clear_default">مسح الإعداد الافتراضي</string>

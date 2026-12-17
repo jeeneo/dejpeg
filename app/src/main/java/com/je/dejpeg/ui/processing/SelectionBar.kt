@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,8 +29,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.test.close
 import com.je.dejpeg.R
 import com.je.dejpeg.data.HapticPatterns
+import com.je.dejpeg.data.icons.delete_forever
+import com.je.dejpeg.data.icons.play_arrow
+import com.je.dejpeg.data.icons.save
 import com.je.dejpeg.ui.components.ScreenHorizontalPadding
 
 @SuppressLint("MissingHapticFeedback")
@@ -67,32 +66,33 @@ fun SelectionBar(
                 HapticPatterns.tap()
                 actions.onClearSelection()
             }) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.cancel))
+                Icon(close, stringResource(R.string.cancel))
             }
             SelectionTitle(selectedImageIds.size.toString(), Modifier.weight(1f))
             IconButton(onClick = {
                 HapticPatterns.tap()
                 actions.onRequestSave(selectedImageIds, false)
-            }) { Icon(Icons.Rounded.Save, stringResource(R.string.save)) }
+            }) { Icon(save, stringResource(R.string.save)) }
             IconButton(onClick = {
                 HapticPatterns.tap()
                 actions.onRequestRemoval(selectedImageIds)
             }) {
                 Icon(
-                    Icons.Rounded.Delete, stringResource(R.string.remove),
+                    delete_forever, stringResource(R.string.remove),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
             FilledIconButton(
                 onClick = {
                     HapticPatterns.tap()
-                    actions.onProcess(null)
+                    actions.onProcess(null) // why null?
+                    actions.onClearSelection()
                 },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = colors.secondaryContainer,
                     contentColor = colors.onSecondaryContainer,
                 ),
-            ) { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.process)) }
+            ) { Icon(play_arrow, stringResource(R.string.process)) }
         }
     }
 }

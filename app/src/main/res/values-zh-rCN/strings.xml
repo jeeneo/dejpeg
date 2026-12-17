@@ -25,7 +25,7 @@
     <string name="share_image">分享</string>
     <string name="gallery">图库</string>
     <string name="media_picker">照片选择器</string>
-    <string name="documents">文件</string>
+    <string name="file_picker">文件</string>
     <string name="camera">相机</string>
     <string name="set_as_default">设为默认</string>
     <string name="clear_default">清除默认值</string>

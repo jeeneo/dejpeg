@@ -40,15 +40,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Photo
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -90,6 +83,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.test.close
+import com.example.test.remove
 import com.je.dejpeg.MainActivity
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
@@ -97,6 +92,13 @@ import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.ImageItem
 import com.je.dejpeg.data.SaveRequest
 import com.je.dejpeg.data.SaveState
+import com.je.dejpeg.data.icons.add
+import com.je.dejpeg.data.icons.add_photo_alternate
+import com.je.dejpeg.data.icons.camera
+import com.je.dejpeg.data.icons.folder
+import com.je.dejpeg.data.icons.keyboard_arrow_down
+import com.je.dejpeg.data.icons.photo_prints
+import com.je.dejpeg.ui.components.AppCheckbox
 import com.je.dejpeg.ui.components.CornerRole
 import com.je.dejpeg.ui.components.GroupedListSpacing
 import com.je.dejpeg.ui.components.PreparingShareDialog
@@ -181,10 +183,10 @@ fun ProcessingScreen(
         exitCheckScope.launch {
             val backgrounded = withTimeoutOrNull(3_000.milliseconds) {
                 ProcessLifecycleOwner.get().lifecycle.currentStateFlow.first {
-                        !it.isAtLeast(
-                            Lifecycle.State.STARTED
-                        )
-                    }
+                    !it.isAtLeast(
+                        Lifecycle.State.STARTED
+                    )
+                }
             } != null
 
             if (backgrounded) {
@@ -538,7 +540,7 @@ private fun AddImagesArea(
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Icons.Rounded.AddPhotoAlternate,
+                imageVector = add_photo_alternate,
                 contentDescription = null,
                 modifier = Modifier.size(82.dp),
                 tint = MaterialTheme.colorScheme.primary
@@ -570,7 +572,7 @@ private fun AddImagesArea(
                         },
                     ) {
                         Icon(
-                            defaultSource?.icon() ?: rememberVectorPainter(Icons.Rounded.Add),
+                            defaultSource?.icon() ?: rememberVectorPainter(add),
                             contentDescription = null,
                             modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize)
                         )
@@ -585,7 +587,7 @@ private fun AddImagesArea(
                         onCheckedChange = { HapticPatterns.tap(); choosingSource = it },
                     ) {
                         Icon(
-                            Icons.Filled.KeyboardArrowDown,
+                            imageVector = keyboard_arrow_down,
                             contentDescription = null,
                             modifier = Modifier
                                 .size(SplitButtonDefaults.TrailingIconSize)
@@ -608,20 +610,19 @@ private fun AddImagesArea(
         }
     }
 }
-
 @Composable
 internal fun ImportSource.icon(): Painter = when (this) {
-    ImportSource.Gallery -> painterResource(R.drawable.ic_gallery)
-    ImportSource.Internal -> rememberVectorPainter(Icons.Outlined.Photo)
-    ImportSource.Documents -> rememberVectorPainter(Icons.Outlined.Folder)
-    ImportSource.Camera -> rememberVectorPainter(Icons.Outlined.CameraAlt)
+    ImportSource.Gallery -> rememberVectorPainter(photo_prints)
+    ImportSource.Internal -> painterResource(R.drawable.photo_library_round)
+    ImportSource.FilePicker -> rememberVectorPainter(folder)
+    ImportSource.Camera -> rememberVectorPainter(camera)
 }
 
 private val ImportSource.labelRes: Int
     get() = when (this) {
         ImportSource.Gallery -> R.string.gallery
         ImportSource.Internal -> R.string.media_picker
-        ImportSource.Documents -> R.string.documents
+        ImportSource.FilePicker -> R.string.file_picker
         ImportSource.Camera -> R.string.camera
     }
 
@@ -650,13 +651,13 @@ internal fun ImportSourceMenu(
     HorizontalDivider()
     DropdownMenuItem(
         text = { Text(stringResource(R.string.set_as_default)) },
-        trailingIcon = { Checkbox(setAsDefault, null) },
+        trailingIcon = { AppCheckbox(setAsDefault, null) },
         onClick = { HapticPatterns.tap(); onSetAsDefaultChange(!setAsDefault) },
     )
     if (defaultSource != null) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.clear_default)) },
-            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            leadingIcon = { Icon(close, contentDescription = null) },
             onClick = { HapticPatterns.tap(); appPreferences.clearDefaultImageSource() },
         )
     }

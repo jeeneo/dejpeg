@@ -5,7 +5,10 @@
 
 package com.je.dejpeg.ui.components
 
+import android.annotation.SuppressLint
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,16 +18,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.je.dejpeg.data.HapticPatterns
+import com.je.dejpeg.data.icons.check_box
+import com.je.dejpeg.data.icons.check_box_outline_blank
 import kotlin.math.roundToInt
 
 @Composable
@@ -164,6 +174,44 @@ fun LabeledSwitch(
                 .height(24.dp)
                 .aspectRatio(2f)
                 .wrapContentSize(Alignment.Center),
+        )
+    }
+}
+
+@SuppressLint("MissingHapticFeedback")
+@Composable
+fun AppCheckbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = CheckboxDefaults.colors()
+    val tint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        checked -> colors.checkedBoxColor
+        else -> colors.uncheckedBorderColor
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val boxModifier = if (onCheckedChange != null) {
+        modifier
+            .minimumInteractiveComponentSize()
+            .toggleable(
+                value = checked,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = false),
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange,
+            )
+    } else {
+        modifier.minimumInteractiveComponentSize()
+    }
+    Box(modifier = boxModifier, contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = if (checked) check_box else check_box_outline_blank,
+            contentDescription = null,
+            tint = tint,
         )
     }
 }
