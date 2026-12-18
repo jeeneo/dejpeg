@@ -86,6 +86,7 @@ fun LiteRTSettings(
 }
 
 private val FBCNN_regex = Regex("fbcnn.*int8hybrid", RegexOption.IGNORE_CASE)
+
 @Composable
 private fun gpuDetail(activeModel: String, active: Boolean, supports: Boolean): String? =
     if (FBCNN_regex.containsMatchIn(activeModel) && !active) {

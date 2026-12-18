@@ -36,13 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -81,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.test.check_circle
 import com.example.test.info_i
+import com.example.test.open_in_new
 import com.example.test.stop
 import com.example.test.tune
 import com.je.dejpeg.App
@@ -88,9 +82,9 @@ import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
 import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.icons.add
+import com.je.dejpeg.data.icons.add_circle
 import com.je.dejpeg.data.icons.delete_forever
 import com.je.dejpeg.data.icons.download_2
-import com.je.dejpeg.data.icons.download_for_offline
 import com.je.dejpeg.data.icons.keyboard_arrow_down
 import com.je.dejpeg.data.icons.play_arrow
 import com.je.dejpeg.data.icons.settings
@@ -129,6 +123,7 @@ fun BottomBar(
     val isProcessing by processingViewModel.isProcessing.collectAsStateWithLifecycle()
     val models = importedModels.flatMap { (type, names) -> names.map { name -> name to type } }
     val swapSwipeActions by processingViewModel.swapSwipeActions.collectAsStateWithLifecycle()
+    val glassSlider by processingViewModel.glassSlider.collectAsStateWithLifecycle()
     val defaultSource by processingViewModel.defaultImageSource.collectAsStateWithLifecycle()
     val appPreferences = remember { AppPreferences() }
     val hasImages = images.isNotEmpty()
@@ -339,7 +334,6 @@ fun BottomBar(
                                     shapes = segmentedListShapes(index + 1, models.size),
                                     onClick = {
                                         HapticPatterns.tap()
-                                        if (!isActive) barExpanded = false
                                         if (isProcessing) {
                                             scope.launch {
                                                 SnackbarController.pushEvent(
@@ -441,7 +435,7 @@ fun BottomBar(
                             verticalArrangement = Arrangement.spacedBy(GroupedListSpacing),
                         ) {
                             MenuItem(
-                                imageVector = add,
+                                imageVector = add_circle,
                                 label = stringResource(R.string.import_model_text),
                                 shapes = firstOfPair
                             ) {
@@ -484,7 +478,7 @@ fun BottomBar(
                     }
                 } else {
                     MenuItem(
-                        imageVector = add,
+                        imageVector = add_circle,
                         label = stringResource(R.string.import_model_text),
                         shapes = firstOfPair
                     ) {
@@ -493,7 +487,7 @@ fun BottomBar(
                     }
                     Spacer(Modifier.height(GroupedListSpacing))
                     MenuItem(
-                        imageVector = download_2,
+                        imageVector = open_in_new,
                         label = stringResource(R.string.download),
                         shapes = lastOfPair
                     ) {
@@ -564,7 +558,7 @@ fun BottomBar(
                             val source = defaultSource
                             if (source == null) {
                                 Icon(
-                                    Icons.Rounded.Add,
+                                    add,
                                     contentDescription = addImagesLabel,
                                 )
                             } else {
@@ -609,6 +603,8 @@ fun BottomBar(
         AppSettingsDialog(
             swapSwipeActions = swapSwipeActions,
             onSwapSwipeActionsChange = { appPreferences.saveSwapSwipeActions(it) },
+            glassSlider = glassSlider,
+            onGlassSliderChange = { appPreferences.saveGlassSlider(it) },
             onDismiss = { showAppSettings = false },
         )
     }

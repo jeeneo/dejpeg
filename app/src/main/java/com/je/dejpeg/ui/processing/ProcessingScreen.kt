@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -84,7 +82,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.test.close
-import com.example.test.remove
 import com.je.dejpeg.MainActivity
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
@@ -204,6 +201,7 @@ fun ProcessingScreen(
     val actions = remember(processingViewModel) {
         ProcessingActions(
             onProcess = processingViewModel::process,
+            onProcessIds = processingViewModel::processImages,
             onRequestCancel = processingViewModel::requestCancel,
             onConfirmDialog = processingViewModel::confirmDialog,
             onDismissDialog = processingViewModel::dismissDialog,
@@ -218,14 +216,6 @@ fun ProcessingScreen(
             },
             onRequestRemoval = processingViewModel::requestRemoval,
             onCancelQueued = processingViewModel::cancelQueuedImage,
-            onSaveSelection = {
-                processingViewModel.requestSave(
-                    processingViewModel.selectedImageIds.value, false
-                )
-            },
-            onRemoveSelection = {
-                processingViewModel.requestRemoval(processingViewModel.selectedImageIds.value)
-            },
             onCompareSelection = {
                 val ids = processingViewModel.selectedImageIds.value
                 if (ids.size == 2) currentOnOpenImage(ImageMode.Compare(ids[0], ids[1]))
@@ -292,12 +282,13 @@ data class ProcessingScreenState(
     val swapSwipeActions: Boolean,
     val defaultImageSource: ImportSource? = null,
 ) {
-    val isSelectionMode: Boolean get() = selectedImageIds.isNotEmpty()
+//    val isSelectionMode: Boolean get() = selectedImageIds.isNotEmpty()
 }
 
 @Stable
 class ProcessingActions(
     val onProcess: (String?) -> Unit,
+    val onProcessIds: (List<String>) -> Unit,
     val onRequestCancel: (String) -> Unit,
     val onConfirmDialog: () -> Unit,
     val onDismissDialog: () -> Unit,
@@ -310,8 +301,6 @@ class ProcessingActions(
     val onRequestSave: (List<String>, Boolean) -> Boolean,
     val onRequestRemoval: (List<String>) -> Unit,
     val onCancelQueued: (String) -> Unit,
-    val onSaveSelection: () -> Unit,
-    val onRemoveSelection: () -> Unit,
     val onCompareSelection: () -> Unit,
     val onImportOutput: (String) -> Unit,
     val onOpenImage: (ImageMode) -> Unit,
@@ -610,6 +599,7 @@ private fun AddImagesArea(
         }
     }
 }
+
 @Composable
 internal fun ImportSource.icon(): Painter = when (this) {
     ImportSource.Gallery -> rememberVectorPainter(photo_prints)
@@ -673,6 +663,7 @@ private fun ColumnScope.ImageList(
     val cardActions = remember(actions) {
         ImageCardActions(
             onProcess = actions.onProcess,
+            onProcessIds = actions.onProcessIds,
             onToggleSelection = actions.onToggleSelection,
             onClearSelection = actions.onClearSelection,
             onRequestSave = actions.onRequestSave,
@@ -680,8 +671,6 @@ private fun ColumnScope.ImageList(
             onCancelProcessing = actions.onRequestCancel,
             onCancelQueued = actions.onCancelQueued,
             isCurrent = actions.isCurrent,
-            onSaveSelection = actions.onSaveSelection,
-            onRemoveSelection = actions.onRemoveSelection,
             onCompareSelection = actions.onCompareSelection,
             onImportOutput = actions.onImportOutput,
             onOpenImage = actions.onOpenImage,
@@ -690,8 +679,6 @@ private fun ColumnScope.ImageList(
     }
     val placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val fadeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val isSelectionMode = state.isSelectionMode
-    val selectedIds = state.selectedImageIds
 
     LazyColumn(
         modifier = Modifier
@@ -703,7 +690,7 @@ private fun ColumnScope.ImageList(
         contentPadding = PaddingValues(bottom = 96.dp)
     ) {
         itemsIndexed(items = state.images, key = { _, image -> image.id }) { index, image ->
-            val isSelected = selectedIds.contains(image.id)
+            val thisSelected = state.selectedImageIds.contains(image.id)
             ImageCard(
                 modifier = Modifier.animateItem(
                     fadeInSpec = fadeSpec,
@@ -711,10 +698,9 @@ private fun ColumnScope.ImageList(
                     placementSpec = placementSpec,
                 ),
                 image = image,
-                isSelected = isSelected,
-                selectedCount = if (isSelected) selectedIds.size else 0,
-                isSelectionMode = isSelectionMode,
-                isCompareReady = selectedIds.size == 2,
+                isSelected = thisSelected,
+                selectedIds = state.selectedImageIds,
+                isCompareReady = state.selectedImageIds.size == 2,
                 cornerRole = CornerRole.forPosition(
                     if (strengthVisible) index + 2 else index + 1,
                     accountForSlider,
@@ -729,6 +715,7 @@ private fun ColumnScope.ImageList(
 @Stable
 class ImageCardActions(
     val onProcess: (String?) -> Unit,
+    val onProcessIds: (List<String>) -> Unit,
     val onToggleSelection: (String) -> Unit,
     val onClearSelection: () -> Unit,
     val onRequestSave: (List<String>, Boolean) -> Boolean,
@@ -736,8 +723,6 @@ class ImageCardActions(
     val onCancelProcessing: (String) -> Unit,
     val onCancelQueued: (String) -> Unit,
     val isCurrent: (String) -> Boolean,
-    val onSaveSelection: () -> Unit,
-    val onRemoveSelection: () -> Unit,
     val onCompareSelection: () -> Unit,
     val onImportOutput: (String) -> Unit,
     val onOpenImage: (ImageMode) -> Unit,

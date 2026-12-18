@@ -39,6 +39,8 @@ import com.je.dejpeg.ui.components.segmentedListShapes
 fun AppSettingsDialog(
     swapSwipeActions: Boolean,
     onSwapSwipeActionsChange: (Boolean) -> Unit,
+    glassSlider: Boolean,
+    onGlassSliderChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val appPreferences = remember { AppPreferences() }
@@ -68,7 +70,7 @@ fun AppSettingsDialog(
                 SegmentedListItem(
                     colors = colors,
                     selected = hapticsEnabled,
-                    shapes = segmentedListShapes(1, 3),
+                    shapes = segmentedListShapes(1, 4),
                     onClick = {
                         if (!hapticsEnabled) {
                             HapticPatterns.tap(true)
@@ -95,7 +97,7 @@ fun AppSettingsDialog(
                 SegmentedListItem(
                     colors = colors,
                     selected = showSaveDialog,
-                    shapes = segmentedListShapes(2, 3),
+                    shapes = segmentedListShapes(2, 4),
                     onClick = {
                         HapticPatterns.tap(); showSaveDialog =
                         !showSaveDialog; appPreferences.saveShowSaveDialog(showSaveDialog)
@@ -114,7 +116,7 @@ fun AppSettingsDialog(
                 SegmentedListItem(
                     colors = colors,
                     selected = swapSwipeActions,
-                    shapes = segmentedListShapes(3, 3),
+                    shapes = segmentedListShapes(3, 4),
                     onClick = {
                         HapticPatterns.tap(); onSwapSwipeActionsChange(!swapSwipeActions)
                     }) {
@@ -124,6 +126,23 @@ fun AppSettingsDialog(
                         onCheckedChange = { new ->
                             run {
                                 HapticPatterns.tap(); onSwapSwipeActionsChange(new)
+                            }
+                        })
+                }
+                Spacer(modifier = Modifier.height(GroupedListSpacing))
+                SegmentedListItem(
+                    colors = colors,
+                    selected = glassSlider,
+                    shapes = segmentedListShapes(4, 4),
+                    onClick = {
+                        HapticPatterns.tap(); onGlassSliderChange(!glassSlider)
+                    }) {
+                    LabeledSwitch(
+                        title = stringResource(R.string.glass_slider),
+                        checked = glassSlider,
+                        onCheckedChange = { new ->
+                            run {
+                                HapticPatterns.tap(); onGlassSliderChange(new)
                             }
                         })
                 }

@@ -25,16 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Gradient
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Opacity
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.SaveAs
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -70,10 +60,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.example.test.check_circle
 import com.je.dejpeg.R
 import com.je.dejpeg.data.ExportFormat
 import com.je.dejpeg.data.ExportOptions
 import com.je.dejpeg.data.HapticPatterns
+import com.je.dejpeg.data.icons.content_copy
+import com.je.dejpeg.data.icons.gradient
+import com.je.dejpeg.data.icons.keyboard_arrow_down
+import com.je.dejpeg.data.icons.language
+import com.je.dejpeg.data.icons.save
+import com.je.dejpeg.data.icons.save_as
+import com.je.dejpeg.data.icons.share
 import com.je.dejpeg.ui.components.ExpandableHorizontalFloatingToolbar
 import com.je.dejpeg.ui.components.GroupedListSpacing
 import com.je.dejpeg.ui.components.MorphButton
@@ -97,8 +95,6 @@ fun ViewerToolbar(
     onSaveAs: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    glassSlider: Boolean = false,
-    onGlassSliderChange: (Boolean) -> Unit = {},
 ) {
     var barExpanded by remember { mutableStateOf(false) }
     var formatMenuExpanded by remember { mutableStateOf(false) }
@@ -174,8 +170,7 @@ fun ViewerToolbar(
                     }
                     IconButton(onClick = { HapticPatterns.tap(); onShare() }) {
                         Icon(
-                            Icons.Rounded.Share,
-                            contentDescription = stringResource(R.string.share_image_desc)
+                            share, contentDescription = stringResource(R.string.share_image_desc)
                         )
                     }
                     if (barExpanded) Spacer(Modifier.weight(1f))
@@ -184,7 +179,7 @@ fun ViewerToolbar(
                         if (barExpanded) collapse() else barExpanded = true
                     }) {
                         Icon(
-                            Icons.Rounded.KeyboardArrowDown,
+                            keyboard_arrow_down,
                             contentDescription = stringResource(R.string.more_options),
                             modifier = Modifier.rotate(chevronRotation),
                         )
@@ -213,7 +208,7 @@ fun ViewerToolbar(
                             shapes = segmentedListShapes(
                                 index + hasQuality, entries
                             ),
-                            trailingIcon = if (option == format) Icons.Rounded.Check else null,
+                            trailingIcon = if (option == format) check_circle else null,
                         ) {
                             HapticPatterns.tap()
                             onFormatChange(option)
@@ -230,16 +225,16 @@ fun ViewerToolbar(
                     rotate = formatIconRotation(format),
                     label = format.label,
                     shapes = segmentedListShapes(menuCount, menuCount),
-                    trailingIcon = Icons.Rounded.KeyboardArrowDown,
+                    trailingIcon = keyboard_arrow_down,
                     trailingRotation = formatChevronRotation,
                 ) {
                     HapticPatterns.tap()
                     formatMenuExpanded = !formatMenuExpanded
                 }
                 Spacer(Modifier.height(ListSectionSpacing))
-                val itemCount = 3
+                val itemCount = 2
                 MenuItem(
-                    painter = rememberVectorPainter(Icons.Rounded.SaveAs),
+                    painter = rememberVectorPainter(save_as),
                     label = stringResource(R.string.save_as),
                     shapes = segmentedListShapes(1, itemCount)
                 ) {
@@ -249,23 +244,13 @@ fun ViewerToolbar(
                 }
                 Spacer(Modifier.height(GroupedListSpacing))
                 MenuItem(
-                    painter = rememberVectorPainter(Icons.Rounded.ContentCopy),
+                    painter = rememberVectorPainter(content_copy),
                     label = stringResource(R.string.copy_to_clipboard),
                     shapes = segmentedListShapes(2, itemCount)
                 ) {
                     HapticPatterns.tap()
                     collapse()
                     onCopy()
-                }
-                Spacer(Modifier.height(GroupedListSpacing))
-                MenuItem(
-                    painter = rememberVectorPainter(Icons.Rounded.Opacity),
-                    label = stringResource(R.string.glass_slider),
-                    shapes = segmentedListShapes(3, itemCount),
-                    trailingIcon = if (glassSlider) Icons.Rounded.Check else null,
-                ) {
-                    HapticPatterns.tap()
-                    onGlassSliderChange(!glassSlider)
                 }
             },
             floatingActionButton = {
@@ -303,8 +288,7 @@ fun ViewerToolbar(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.Save,
-                            contentDescription = stringResource(R.string.save_image)
+                            save, contentDescription = stringResource(R.string.save_image)
                         )
                     }
                 }
@@ -335,8 +319,8 @@ private val ListSectionSpacing = 8.dp
 @Composable
 private fun formatIcon(format: ExportFormat): Painter = when (format) {
     ExportFormat.JPEG -> painterResource(R.drawable.jpeg_block)
-    ExportFormat.PNG -> rememberVectorPainter(Icons.Rounded.Gradient)
-    ExportFormat.WEBP -> rememberVectorPainter(Icons.Rounded.Language)
+    ExportFormat.PNG -> rememberVectorPainter(gradient)
+    ExportFormat.WEBP -> rememberVectorPainter(language)
 }
 
 private fun formatIconRotation(format: ExportFormat): Float =
@@ -453,8 +437,6 @@ private fun ViewerToolbarPreview() {
                 onSaveAs = {},
                 onCopy = {},
                 onShare = {},
-                glassSlider = false,
-                onGlassSliderChange = {},
             )
         }
     }

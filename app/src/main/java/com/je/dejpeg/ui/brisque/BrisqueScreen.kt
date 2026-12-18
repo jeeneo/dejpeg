@@ -25,11 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -75,11 +70,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.test.arrow_back
 import com.je.dejpeg.R
 import com.je.dejpeg.data.BrisqueSettings
 import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.ImageRepository
 import com.je.dejpeg.data.SaveState
+import com.je.dejpeg.data.icons.info
+import com.je.dejpeg.data.icons.save
 import com.je.dejpeg.ui.components.CornerRole
 import com.je.dejpeg.ui.components.GroupedListSpacing
 import com.je.dejpeg.ui.components.MorphButton
@@ -141,19 +139,19 @@ fun BRISQUEScreen(
             )
         }, navigationIcon = {
             IconButton(onClick = { HapticPatterns.tap(); onBack() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back_desc))
+                Icon(arrow_back, stringResource(R.string.back_desc))
             }
         }, actions = {
             IconButton(onClick = {
                 HapticPatterns.tap()
                 showInfo = true
-            }) { Icon(Icons.Rounded.Info, stringResource(R.string.info_desc)) }
+            }) { Icon(info, stringResource(R.string.info_desc)) }
             IconButton(onClick = { HapticPatterns.tap(); showSettings = true }) {
-                Icon(Icons.Rounded.Settings, stringResource(R.string.settings_desc))
+                Icon(com.je.dejpeg.data.icons.settings, stringResource(R.string.settings_desc))
             }
             IconButton(
                 onClick = { HapticPatterns.tap(); viewModel.saveCurrentImage(context) }) {
-                Icon(Icons.Rounded.Save, stringResource(R.string.brisque_save_image_desc))
+                Icon(save, stringResource(R.string.brisque_save_image_desc))
             }
         })
 

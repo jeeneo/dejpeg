@@ -85,7 +85,7 @@ fun SelectionBar(
             FilledIconButton(
                 onClick = {
                     HapticPatterns.tap()
-                    actions.onProcess(null) // why null?
+                    actions.onProcessIds(selectedImageIds)
                     actions.onClearSelection()
                 },
                 colors = IconButtonDefaults.filledIconButtonColors(

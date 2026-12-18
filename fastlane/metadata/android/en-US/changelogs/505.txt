@@ -1,0 +1,2 @@
+Migrate to modern icons
+Small bug fixes and UI improvements

@@ -62,6 +62,7 @@ private fun ProcessingScreenSettingsExpandedPreview() {
     val actions = remember {
         ProcessingActions(
             onProcess = {},
+            onProcessIds = {},
             onRequestCancel = {},
             onConfirmDialog = {},
             onDismissDialog = {},
@@ -74,8 +75,6 @@ private fun ProcessingScreenSettingsExpandedPreview() {
             onRequestSave = { _, _ -> false },
             onRequestRemoval = {},
             onCancelQueued = {},
-            onSaveSelection = {},
-            onRemoveSelection = {},
             onCompareSelection = {},
             onImportOutput = {},
             onOpenImage = {},

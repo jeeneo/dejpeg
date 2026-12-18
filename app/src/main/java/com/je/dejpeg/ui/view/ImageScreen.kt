@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -60,8 +58,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.test.arrow_back
 import com.je.dejpeg.R
-import com.je.dejpeg.data.AppPreferences
 import com.je.dejpeg.data.ExportFormat
 import com.je.dejpeg.data.ExportOptions
 import com.je.dejpeg.data.HapticPatterns
@@ -105,8 +103,6 @@ fun ImageScreen(
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val appPreferences = remember { AppPreferences() }
-
     when (mode) {
         is ImageMode.Single -> SingleImage(
             image = image,
@@ -117,7 +113,6 @@ fun ImageScreen(
             image = image,
             compareImage = compareImage ?: return,
             viewModel = viewModel,
-            appPreferences = appPreferences,
             onBack = onBack,
         )
     }
@@ -187,10 +182,9 @@ private fun CompareImages(
     image: ImageItem,
     compareImage: ImageItem,
     viewModel: ProcessingViewModel,
-    appPreferences: AppPreferences,
     onBack: () -> Unit,
 ) {
-    var glassSlider by remember { mutableStateOf(appPreferences.loadGlassSlider()) }
+    val glassSlider by viewModel.glassSlider.collectAsStateWithLifecycle()
     val isSelf = image.id == compareImage.id
     val hasOutput = image.hasOutput
     val fullImageInput = rememberFullImage(image, output = false) ?: image.thumbnailBitmap
@@ -343,11 +337,6 @@ private fun CompareImages(
                         }
                     }
                 },
-                glassSlider = glassSlider,
-                onGlassSliderChange = { enabled ->
-                    glassSlider = enabled
-                    appPreferences.saveGlassSlider(enabled)
-                },
             )
         }
         if (isPreparingShare) PreparingShareDialog()
@@ -374,7 +363,7 @@ private fun ViewerScaffold(
             title = title,
             navigationIcon = {
                 IconButton(onClick = { HapticPatterns.tap(); onBack() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
+                    Icon(arrow_back, stringResource(R.string.back))
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)

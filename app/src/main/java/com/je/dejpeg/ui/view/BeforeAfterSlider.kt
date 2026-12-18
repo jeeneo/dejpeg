@@ -31,9 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,6 +69,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.get
+import com.example.test.chevron_backward
+import com.example.test.chevron_forward
 import com.je.dejpeg.R
 import com.je.dejpeg.data.HapticPatterns
 import com.kyant.backdrop.Backdrop
@@ -242,8 +241,7 @@ fun BeforeAfterSlider(
                 Modifier
                     .fillMaxSize()
                     .then(zoomModifier)
-                    .onSizeChanged { containerSize = it }
-            ) {
+                    .onSizeChanged { containerSize = it }) {
                 if (afterImage == null) {
                     drawHalf(
                         beforeImage,
@@ -384,13 +382,13 @@ private fun ComparisonSlider(
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Icon(
-                        Icons.Rounded.ChevronLeft,
+                        chevron_backward,
                         contentDescription = stringResource(R.string.drag_to_compare),
                         tint = iconColor,
                         modifier = Modifier.align(Alignment.CenterStart)
                     )
                     Icon(
-                        Icons.Rounded.ChevronRight,
+                        chevron_forward,
                         contentDescription = stringResource(R.string.drag_to_compare),
                         tint = iconColor,
                         modifier = Modifier.align(Alignment.CenterEnd)

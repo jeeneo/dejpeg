@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +41,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.test.close
 import com.je.dejpeg.data.HapticPatterns
+import com.je.dejpeg.data.icons.check
 import com.je.dejpeg.data.icons.check_box
 import com.je.dejpeg.data.icons.check_box_outline_blank
 import kotlin.math.roundToInt
@@ -161,7 +160,7 @@ fun LabeledSwitch(
             enabled = enabled,
             thumbContent = {
                 Icon(
-                    imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                    imageVector = if (checked) check else close,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                 )

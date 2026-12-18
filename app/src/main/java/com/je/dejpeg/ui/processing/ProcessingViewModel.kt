@@ -213,6 +213,10 @@ class ProcessingViewModel(
         AppPreferences.KEY_SWAP_SWIPE_ACTIONS, appPreferences::loadSwapSwipeActions
     )
 
+    val glassSlider: StateFlow<Boolean> = preferenceState(
+        AppPreferences.KEY_GLASS_SLIDER, appPreferences::loadGlassSlider
+    )
+
     val defaultImageSource: StateFlow<ImportSource?> =
         preferenceState(AppPreferences.KEY_DEFAULT_IMAGE_SOURCE, ::readDefaultImageSource)
     private var isAppVisible = true

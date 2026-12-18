@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.test.close
-import com.example.test.compare
 import com.example.test.stop
 import com.je.dejpeg.R
 import com.je.dejpeg.data.CardState
@@ -73,6 +72,7 @@ import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.ImageItem
 import com.je.dejpeg.data.ImageStatus
 import com.je.dejpeg.data.icons.add_photo_alternate
+import com.je.dejpeg.data.icons.compare
 import com.je.dejpeg.data.icons.delete_forever
 import com.je.dejpeg.data.icons.keyboard_arrow_down
 import com.je.dejpeg.data.icons.play_arrow
@@ -91,65 +91,86 @@ fun ImageCard(
     modifier: Modifier = Modifier,
     image: ImageItem,
     isSelected: Boolean,
-    selectedCount: Int,
-    isSelectionMode: Boolean,
+    selectedIds: List<String>,
     isCompareReady: Boolean,
     cornerRole: CornerRole,
     swapSwipeActions: Boolean,
     actions: ImageCardActions,
 ) {
+    val selectedCount = selectedIds.size
+    val hasSelection = (selectedCount >= 1)
     val isProcessing = image.isProcessing
     val cardState = image.cardState
-    val positiveAction: () -> (() -> Unit)? = {
+    val buttonSelection = selectedIds
+        .takeIf { isSelected && !isProcessing }
+        .orEmpty()
+    val positiveAction: (List<String>) -> (() -> Unit)? = { target ->
         HapticPatterns.tap()
-        if (image.hasOutput) {
-            actions.onRequestSave(listOf(image.id), false)
+        if (target.isEmpty()) {
+            if (image.hasOutput) {
+                actions.onRequestSave(listOf(image.id), false)
+            } else {
+                actions.onProcess(image.id)
+            }
         } else {
-            actions.onProcess(image.id)
+            if (image.hasOutput) {
+                actions.onRequestSave(target, false)
+            } else {
+                actions.onProcessIds(target)
+            }
         }
         null
     }
 
-    val negativeAction: () -> (() -> Unit)? = {
+    val negativeAction: (List<String>) -> (() -> Unit)? = { target ->
         HapticPatterns.tap()
         when {
-            isProcessing && actions.isCurrent(image.id) -> {
+            target.isEmpty() && isProcessing && actions.isCurrent(image.id) -> {
                 actions.onCancelProcessing(image.id)
                 null
             }
 
-            isProcessing -> {
+            target.isEmpty() && isProcessing -> {
                 actions.onCancelQueued(image.id)
                 null
             }
 
-            image.hasOutput -> {
-                actions.onRequestRemoval(listOf(image.id))
-                null
+            target.isEmpty() && !image.hasOutput -> {
+                { actions.onRequestRemoval(listOf(image.id)) }
             }
 
             else -> {
-                { actions.onRequestRemoval(listOf(image.id)) }
+                actions.onRequestRemoval(target.ifEmpty { listOf(image.id) })
+                null
             }
         }
     }
 
     val config = SwipeConfig(
         right = SwipeSide(
-            action = positiveAction,
+            action = { positiveAction(emptyList()) },
             imageVector = if (image.hasOutput) save else play_arrow,
             iconTint = MaterialTheme.colorScheme.tertiary,
         ),
         left = SwipeSide(
-            action = negativeAction,
+            action = { negativeAction(emptyList()) },
             imageVector = if (isProcessing) close else delete_forever,
             iconTint = MaterialTheme.colorScheme.error,
         ),
         swap = swapSwipeActions,
     )
 
+    val selectedScale by animateFloatAsState(
+        targetValue = if (isSelected) 0.98f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "selected_scale",
+    )
+
     CardWrapper(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            scaleX = selectedScale
+            scaleY = selectedScale
+        },
         config = config,
     ) {
         SegmentedListItem(
@@ -165,7 +186,7 @@ fun ImageCard(
                 HapticPatterns.tap()
                 when {
                     isProcessing -> Unit
-                    isSelectionMode -> actions.onToggleSelection(image.id)
+                    hasSelection -> actions.onToggleSelection(image.id)
                     else -> actions.onOpenImage(image.viewerMode())
                 }
             },
@@ -238,29 +259,17 @@ fun ImageCard(
                             image = image,
                             cardState = cardState,
                             onProcess = actions.onProcess,
-                            onRemove = {
-                                // .... if its callsite relies on selection gating?
-                                // a source of a bug was if Process in SelectionBar didn't clear,
-                                // pressing wouldn't offer cancel but to save instead, because selection was still active
-                                if (isSelectionMode) {
-                                    HapticPatterns.tap()
-                                    actions.onRemoveSelection()
-                                    null
-                                } else {
-                                    negativeAction()
-                                }
-                            },
+                            onProcessIds = actions.onProcessIds,
+                            onRemove = { negativeAction(buttonSelection) },
                             onBrisque = { actions.onNavigateToBrisque(image.id) },
                             onSave = {
-                                if (isSelectionMode) {
-                                    actions.onSaveSelection()
-                                } else {
-                                    actions.onRequestSave(listOf(image.id), false)
-                                }
+                                actions.onRequestSave(
+                                    buttonSelection.ifEmpty { listOf(image.id) }, false
+                                )
                             },
                             onImportOutput = { actions.onImportOutput(image.id) },
                             isCompareReady = isCompareReady,
-                            selectedCount = selectedCount,
+                            selectedIds = buttonSelection,
                             onCompare = actions.onCompareSelection,
                             clearSelection = actions.onClearSelection,
                         )
@@ -374,15 +383,17 @@ private fun ImageCardSplitButton(
     image: ImageItem,
     cardState: CardState,
     onProcess: (String?) -> Unit,
+    onProcessIds: (List<String>) -> Unit,
     onRemove: () -> (() -> Unit)?,
     onBrisque: () -> Unit,
     onSave: () -> Unit,
     onImportOutput: () -> Unit,
     isCompareReady: Boolean = false,
     onCompare: () -> Unit = {},
-    selectedCount: Int,
+    selectedIds: List<String>,
     clearSelection: () -> Unit = {},
 ) {
+    val selectedCount = selectedIds.size
     var menuExpanded by remember { mutableStateOf(false) }
     val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val fastOffsetSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
@@ -427,10 +438,11 @@ private fun ImageCardSplitButton(
                     is CardState.Processing -> {}
                     CardState.Complete -> onSave()
                     CardState.Idle, CardState.Stale, CardState.Cancelled, CardState.Failed -> {
-                        if (selectedCount > 1) onProcess(null)
+                        if (selectedCount > 1) onProcessIds(selectedIds)
                         else onProcess(image.id)
                     }
                 }
+                if (selectedCount >= 1) clearSelection()
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = containerColor,
@@ -500,7 +512,7 @@ private fun ImageCardSplitButton(
                 checked = menuExpanded,
                 onCheckedChange = {
                     if (cardState is CardState.Processing) {
-                        onRemove()?.invoke() // why does this only call remove, and only check if processing ....
+                        onRemove()?.invoke()
                     } else {
                         HapticPatterns.tap()
                         menuExpanded = it
@@ -573,7 +585,7 @@ private fun ImageCardSplitButton(
                     }, onClick = {
                         HapticPatterns.tap()
                         menuExpanded = false
-                        if (selectedCount > 1) onProcess(null)
+                        if (selectedCount > 1) onProcessIds(selectedIds)
                         else onProcess(image.id)
                         clearSelection()
                     })
@@ -583,8 +595,8 @@ private fun ImageCardSplitButton(
                         text = { Text(stringResource(R.string.compare)) },
                         leadingIcon = { Icon(compare, null) },
                         onClick = {
-                            HapticPatterns.tap()
                             menuExpanded = false
+                            HapticPatterns.tap()
                             onCompare()
                             clearSelection()
                         })
