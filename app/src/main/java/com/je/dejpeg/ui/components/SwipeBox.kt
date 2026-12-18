@@ -277,9 +277,8 @@ fun CardWrapper(
                 val halfIconSize = iconSize / 2
 
                 // extent the inset just far enough so that the user doesn't see it move minus the spacing
-                val fixedInset = 34.dp - GroupedListSpacing
-
-                val iconCenterFromEdge = maxOf(fixedInset, revealedDp / 2)
+                val fixedInset = 34.dp
+                val iconCenterFromEdge = maxOf(fixedInset, revealedDp / 2) - GroupedListSpacing
                 val iconOffset = iconCenterFromEdge - halfIconSize
 
                 // visually inspired from Gmail,

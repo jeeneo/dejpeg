@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.example.test.check_circle
+import com.je.dejpeg.data.icons.check_circle
 import com.je.dejpeg.R
 import com.je.dejpeg.data.ExportFormat
 import com.je.dejpeg.data.ExportOptions

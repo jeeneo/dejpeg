@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.test.arrow_back
+import com.je.dejpeg.data.icons.arrow_back
 import com.je.dejpeg.R
 import com.je.dejpeg.data.ExportFormat
 import com.je.dejpeg.data.ExportOptions

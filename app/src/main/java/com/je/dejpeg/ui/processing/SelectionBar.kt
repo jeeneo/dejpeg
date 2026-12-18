@@ -29,7 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.test.close
+import com.je.dejpeg.data.icons.close
 import com.je.dejpeg.R
 import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.icons.delete_forever

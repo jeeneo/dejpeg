@@ -41,7 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.test.close
+import com.je.dejpeg.data.icons.close
 import com.je.dejpeg.data.HapticPatterns
 import com.je.dejpeg.data.icons.check
 import com.je.dejpeg.data.icons.check_box

@@ -69,8 +69,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.get
-import com.example.test.chevron_backward
-import com.example.test.chevron_forward
+import com.je.dejpeg.data.icons.chevron_backward
+import com.je.dejpeg.data.icons.chevron_forward
 import com.je.dejpeg.R
 import com.je.dejpeg.data.HapticPatterns
 import com.kyant.backdrop.Backdrop

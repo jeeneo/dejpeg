@@ -72,11 +72,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.test.check_circle
-import com.example.test.info_i
-import com.example.test.open_in_new
-import com.example.test.stop
-import com.example.test.tune
+import com.je.dejpeg.data.icons.check_circle
+import com.je.dejpeg.data.icons.info_i
+import com.je.dejpeg.data.icons.open_in_new
+import com.je.dejpeg.data.icons.stop
+import com.je.dejpeg.data.icons.tune
 import com.je.dejpeg.App
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences

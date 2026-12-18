@@ -70,7 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.test.arrow_back
+import com.je.dejpeg.data.icons.arrow_back
 import com.je.dejpeg.R
 import com.je.dejpeg.data.BrisqueSettings
 import com.je.dejpeg.data.HapticPatterns

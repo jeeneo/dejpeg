@@ -64,8 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.test.close
-import com.example.test.stop
+import com.je.dejpeg.data.icons.close
+import com.je.dejpeg.data.icons.stop
 import com.je.dejpeg.R
 import com.je.dejpeg.data.CardState
 import com.je.dejpeg.data.HapticPatterns

@@ -81,7 +81,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.test.close
+import com.je.dejpeg.data.icons.close
 import com.je.dejpeg.MainActivity
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
