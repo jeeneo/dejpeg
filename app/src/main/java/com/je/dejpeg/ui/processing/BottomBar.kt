@@ -35,7 +35,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -51,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +63,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -106,7 +104,6 @@ import com.je.dejpeg.ui.settings.SettingsViewModel
 import com.je.dejpeg.utils.ModelManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @SuppressLint("MissingHapticFeedback")
 @Composable
@@ -121,7 +118,9 @@ fun BottomBar(
     val importedModels by settingsViewModel.importedModels.collectAsStateWithLifecycle()
     val images by processingViewModel.images.collectAsStateWithLifecycle()
     val isProcessing by processingViewModel.isProcessing.collectAsStateWithLifecycle()
-    val models = importedModels.flatMap { (type, names) -> names.map { name -> name to type } }
+    val models = remember(importedModels) {
+        importedModels.flatMap { (type, names) -> names.map { name -> name to type } }
+    }
     val swapSwipeActions by processingViewModel.swapSwipeActions.collectAsStateWithLifecycle()
     val glassSlider by processingViewModel.glassSlider.collectAsStateWithLifecycle()
     val defaultSource by processingViewModel.defaultImageSource.collectAsStateWithLifecycle()
@@ -130,10 +129,14 @@ fun BottomBar(
     var barExpanded by remember { mutableStateOf(false) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
     var setSourceAsDefault by remember { mutableStateOf(false) }
-    val modelListScrollState = rememberScrollState()
-    var activeModelOffset by remember { mutableIntStateOf(0) }
-    LaunchedEffect(barExpanded, activeModelOffset) {
-        if (barExpanded) modelListScrollState.scrollTo(activeModelOffset)
+    val modelListScrollState = rememberLazyListState()
+    val activeModelIndex = models.indexOfFirst { (name, type) ->
+        activeModel.type == type && activeModel.modelName == name
+    }
+    LaunchedEffect(barExpanded, activeModelIndex) {
+        if (barExpanded && activeModelIndex >= 0) {
+            modelListScrollState.scrollToItem(activeModelIndex)
+        }
     }
     val fastFloat = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val backProgress = remember { Animatable(0f) }
@@ -277,17 +280,10 @@ fun BottomBar(
             scrollableExpandedContent = if (models.isEmpty()) null else {
                 {
                     models.forEachIndexed { index, (modelName, modelType) ->
-                        val isActive =
-                            activeModel.type == modelType && activeModel.modelName == modelName
-                        key(modelName, modelType) {
+                        item(key = modelName to modelType) {
+                            val isActive =
+                                activeModel.type == modelType && activeModel.modelName == modelName
                             CardWrapper(
-                                modifier = if (isActive) {
-                                    Modifier.onGloballyPositioned {
-                                        activeModelOffset = it.positionInParent().y.roundToInt()
-                                    }
-                                } else {
-                                    Modifier
-                                },
                                 config = SwipeConfig(
                                     right = SwipeSide(
                                         action = {
@@ -412,9 +408,9 @@ fun BottomBar(
                                     }
                                 }
                             }
-                        }
-                        if (index < models.lastIndex) {
-                            Spacer(Modifier.height(GroupedListSpacing))
+                            if (index < models.lastIndex) {
+                                Spacer(Modifier.height(GroupedListSpacing))
+                            }
                         }
                     }
                 }

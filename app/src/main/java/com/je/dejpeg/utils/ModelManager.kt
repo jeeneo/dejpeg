@@ -12,6 +12,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import android.util.LruCache
 import com.je.dejpeg.BuildConfig
 import com.je.dejpeg.R
 import com.je.dejpeg.data.AppPreferences
@@ -49,6 +50,7 @@ class ModelManager private constructor(
     private val context: Context
 ) {
     private val appPreferences = AppPreferences()
+    private val modelInfoCache = LruCache<String, String>(100)
     private fun getTzaModelsDir(context: Context): File = File(context.filesDir, "models/tza")
     private fun getLiteRtModelsDir(context: Context): File = File(context.filesDir, "models/litert")
     private fun getOnnxModelsDir(context: Context): File = File(context.filesDir, "models/onnx")
@@ -391,10 +393,11 @@ class ModelManager private constructor(
 
     fun getModelInfo(modelName: String?): String? {
         if (modelName == null) return null
+        modelInfoCache.get(modelName)?.let { return it }
         val match = longestModelInfoKey(MODEL_INFO_RES_IDS.keys, modelName) ?: return null
         val resId = MODEL_INFO_RES_IDS.getValue(match)
         val info = context.getString(resId)
-        return when {
+        val result = when {
             modelName.contains(
                 "fbcnn", ignoreCase = true
             ) -> info + "\n\n" + context.getString(R.string.model_info_fbcnn_suffix)
@@ -405,5 +408,7 @@ class ModelManager private constructor(
 
             else -> info
         }
+        modelInfoCache.put(modelName, result)
+        return result
     }
 }

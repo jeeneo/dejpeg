@@ -7,7 +7,6 @@ package com.je.dejpeg.ui.components
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -21,9 +20,11 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FloatingToolbarColors
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarHorizontalFabPosition
@@ -70,8 +71,8 @@ fun ExpandableHorizontalFloatingToolbar(
     expanded: Boolean = true,
     expandedShadowElevation: Dp = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
     collapsedShadowElevation: Dp = FloatingToolbarDefaults.ContainerCollapsedElevationWithFab,
-    scrollableContentScrollState: ScrollState = rememberScrollState(),
-    scrollableExpandedContent: (@Composable ColumnScope.() -> Unit)? = null,
+    scrollableContentScrollState: LazyListState = rememberLazyListState(),
+    scrollableExpandedContent: (LazyListScope.() -> Unit)? = null,
     expandedContent: @Composable ColumnScope.() -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -100,7 +101,7 @@ fun ExpandableHorizontalFloatingToolbar(
                 CompositionLocalProvider(LocalContentColor provides colors.toolbarContentColor) {
                     if (expanded) {
                         scrollableExpandedContent?.let { scrollable ->
-                            Column(
+                            LazyColumn(
                                 modifier = Modifier
                                     .padding(
                                         top = ToolbarToFabGap,
@@ -114,8 +115,8 @@ fun ExpandableHorizontalFloatingToolbar(
                                             bottomStart = ScrollableContentCornerRadius,
                                             bottomEnd = ScrollableContentCornerRadius,
                                         )
-                                    )
-                                    .verticalScroll(scrollableContentScrollState),
+                                    ),
+                                state = scrollableContentScrollState,
                                 content = scrollable,
                             )
                         }
