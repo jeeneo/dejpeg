@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val SwipeVelocityThreshold = 125.dp
+private val SwipeVelocityThreshold = 800.dp
 
 data class SwipeSide(
     val action: () -> (() -> Unit)?,
