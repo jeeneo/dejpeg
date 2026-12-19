@@ -198,14 +198,12 @@ fun SaveImageDialog(
                         .focusRequester(focusRequester)
                         .onFocusChanged { fileNameFocused = it.isFocused },
                     trailingIcon = {
-                        if (overwriteMode) {
-                            Text(
-                                text = format.label,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(end = 16.dp),
-                            )
-                        }
+                        Text(
+                            text = format.label,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(end = 16.dp),
+                        )
                     },
                     isError = overwriteMode,
                     supportingText = if (overwriteMode) {
