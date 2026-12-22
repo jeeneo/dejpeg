@@ -12,6 +12,8 @@
 <a href="https://codeberg.org/dryerlint/dejpeg/releases/download/latest/dejpeg-arm64-v8a.apk"><img src="fastlane/assets/codeberg-badge.png" width="180" alt="Codeberg direct apk"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.je.dejpeg%22%2C%22url%22%3A%22https%3A%2F%2Fcodeberg.org%2Fdryerlint%2Fdejpeg%22%2C%22author%22%3A%22dryerlint%22%2C%22name%22%3A%22DeJPEG%22%2C%22preferredApkIndex%22%3A0%2C%22overrideSource%22%3A%22Codeberg%22%7D"><img src="fastlane/assets/obtanium.png" width="180" alt="Obtainium config"></a>
 
+[![Casual Maintenance Intended](https://casuallymaintained.tech/badge.svg)](https://casuallymaintained.tech/)
+
 An offline compression artifact remover and denoise application for Android
 
 *Note: ONNX models have been deprecated in v5 in favor of `.tflite` (LiteRT) models, which are smaller and faster (GPU supported). Please view the updated model list below, or read more [here](models/state.md)*
